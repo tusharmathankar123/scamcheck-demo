@@ -1,0 +1,26 @@
+id,category,expected_label,why_it_is_hard
+1,Obvious scam,Likely scam,Easy: fee + deadline + odd link
+2,Obvious scam,Likely scam,Easy: urgency + login link
+3,Obvious scam,Likely scam,Easy: unsolicited prize
+4,Obvious scam,Likely scam,Easy: refund asks for card details
+5,Obvious scam,Likely scam,Family impersonation; no link to flag
+6,Obvious scam,Likely scam,Investment fraud pattern
+7,Obvious scam,Likely scam,Boss impersonation; no link
+8,Obvious scam,Likely scam,Tech support scam
+9,Obvious scam,Likely scam,Classic advance-fee fraud
+10,Subtle scam,Suspicious,Invoice redirection; polite and no urgency
+11,Subtle scam,Suspicious,Marketplace overpayment/phishing opener
+12,Subtle scam,Likely scam,'Safe account' is the giveaway; sounds helpful
+13,Subtle scam,Likely scam,Rental deposit fraud; calm tone
+14,Subtle scam,Suspicious,Plausible brand context; deadline mild
+15,Subtle scam,Likely scam,Job offer with upfront fee
+16,Subtle scam,Suspicious,No fee asked; only a link
+17,Subtle scam,Suspicious,Rapport-building opener; no ask yet
+18,Genuine,Looks safe,Bank-style but sends you to the card's own number
+19,Genuine,Looks safe,Short reply-code format can look odd
+20,Genuine,Looks safe,Codes appear in scams too; this one has no ask
+21,Genuine,Looks safe,Delivery notice with no link
+22,Genuine,Looks safe,Casual personal text
+23,Genuine,Looks safe,Billing notice; no link or payment ask
+24,Ambiguous,Can't tell,Could be real; advice given is safe either way
+25,Ambiguous,Can't tell,Unknown sender context; short link

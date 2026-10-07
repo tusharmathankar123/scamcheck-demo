@@ -1,0 +1,13 @@
+# Secrets: never commit. Settings are documented in .env.example.
+.env
+.env.*
+!.env.example
+
+# Local environment and caches
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Logs written by the running app (live checks, feedback, sign-offs)
+app/logs/

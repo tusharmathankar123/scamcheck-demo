@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ScamCheck · Governance Card</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#4f46e5">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ScamCheck">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+</head>
+<body>
+  <main class="wrap">
+    <section class="card hero">
+      <div class="row space">
+        <h1>Governance Card</h1>
+        <span class="status-draft">Draft · for human review</span>
+      </div>
+      <p class="lead">Drafted by the governance agent from the run log, the answer key and the metrics script. The agent never approves anything: named people sign off below. Message IDs link to the Test results page.</p>
+    </section>
+
+    <div id="summary"></div>
+    <nav class="toc" id="toc" aria-label="Sections"></nav>
+    <article class="card doc" id="doc"><p><span class="spinner" aria-hidden="true"></span> Loading card…</p></article>
+
+    <h2 id="signoff">Pre-rollout sign-off checklist</h2>
+    <p class="hint" style="margin-top:-4px">Each role confirms its checklist and records a name. This is a demo log entry, not a real approval. Nothing rolls out until every role has signed.</p>
+    <div class="card" style="margin-bottom:14px"><strong>Sign-offs recorded:</strong> <span id="signoff-count">–</span></div>
+    <div class="signoff-grid" id="signoffs"></div>
+  </main>
+
+  <script src="/common.js"></script>
+  <script>
+    // --- Minimal Markdown renderer for the agent's card (headings, lists, tables, bold, code). ---
+    function slug(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
+
+    function linkIds(text) {
+      // "ID 14", "IDs 18, 19, 20 and 21" -> links to the matching rows on the results page.
+      return text.replace(/\bIDs?:?(\s+)((?:\d+)(?:(?:\s*,\s*|\s+and\s+|\s*,\s*and\s+)\d+)*)/g, function (all, space, nums) {
+        var linked = nums.replace(/\d+/g, function (n) {
+          return '<a class="id-link" href="/results#msg-' + n + '">' + n + "</a>";
+        });
+        return all.slice(0, all.length - space.length - nums.length) + space + linked;
+      });
+    }
+
+    function inline(s) {
+      return s.split(/(`[^`]*`)/).map(function (part) {
+        if (/^`[^`]*`$/.test(part)) return "<code>" + SC.escape(part.slice(1, -1)) + "</code>";
+        var t = SC.escape(part).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+        return linkIds(t);
+      }).join("");
+    }
+
+    function renderMarkdown(md) {
+      var lines = md.replace(/\r/g, "").split("\n");
+      var html = [], i = 0, sections = [];
+      while (i < lines.length) {
+        var line = lines[i];
+        var h = /^(#{1,4})\s+(.*)$/.exec(line);
+        if (!line.trim()) { i++; continue; }
+        if (h) {
+          var level = h[1].length, text = h[2];
+          var id = slug(text);
+          if (level === 2) sections.push({ id: id, text: text });
+          html.push("<h" + level + ' id="' + id + '">' + inline(text) + "</h" + level + ">");
+          i++; continue;
+        }
+        if (/^\s*\|/.test(line)) {
+          var rows = [];
+          while (i < lines.length && /^\s*\|/.test(lines[i])) { rows.push(lines[i]); i++; }
+          var cells = function (r) { return r.trim().replace(/^\||\|$/g, "").split("|").map(function (c) { return c.trim(); }); };
+          var head = cells(rows[0]);
+          var body = rows.slice(1).filter(function (r) { return !/^\s*\|?\s*:?-{2,}/.test(r); });
+          html.push('<div class="table-wrap"><table><thead><tr>' + head.map(function (c) { return "<th>" + inline(c) + "</th>"; }).join("") +
+            "</tr></thead><tbody>" + body.map(function (r) {
+              return "<tr>" + cells(r).map(function (c) { return "<td>" + inline(c) + "</td>"; }).join("") + "</tr>";
+            }).join("") + "</tbody></table></div>");
+          continue;
+        }
+        if (/^\s*[-*]\s+/.test(line)) {
+          var out = "", depth = -1, stack = [];
+          while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
+            var m = /^(\s*)[-*]\s+(.*)$/.exec(lines[i]);
+            var d = Math.floor(m[1].length / 2);
+            if (d > depth) { out += "<ul>"; stack.push(d); depth = d; }
+            else { out += "</li>"; while (d < depth) { out += "</ul></li>"; stack.pop(); depth = stack[stack.length - 1]; } }
+            out += "<li>" + inline(m[2]);
+            i++;
+          }
+          out += "</li>"; while (stack.length > 1) { out += "</ul></li>"; stack.pop(); } out += "</ul>";
+          html.push(out);
+          continue;
+        }
+        var para = [];
+        while (i < lines.length && lines[i].trim() && !/^(#{1,4}\s|\s*\||\s*[-*]\s+)/.test(lines[i])) { para.push(lines[i].trim()); i++; }
+        html.push("<p>" + inline(para.join(" ")) + "</p>");
+      }
+      return { html: html.join("\n"), sections: sections };
+    }
+
+    // --- Page ---
+    function tile(label, value, sub, accent) {
+      return '<div class="tile accent-' + accent + '"><div class="label">' + label + '</div><div class="value">' + value + '</div><div class="sub">' + sub + "</div></div>";
+    }
+
+    function renderSummary(m) {
+      if (!m) {
+        document.getElementById("summary").innerHTML = '<div class="error-box" style="margin-bottom:16px">No metrics found. Run <code>python3 compute_metrics.py</code> in <code>governance/</code>.</div>';
+        return;
+      }
+      var o = m.overall;
+      document.getElementById("summary").innerHTML =
+        '<div class="tiles">' +
+        tile("Gate", '<span class="gate ' + SC.gateClass(m.gate) + '" style="font-size:1rem">' + SC.escape(m.gate) + "</span>",
+          m.gate_reasons.length ? m.gate_reasons.map(SC.escape).join(" · ") : "No thresholds breached", "primary") +
+        tile("Accuracy (exact)", SC.pct(o.exact, m.scored), o.exact + " of " + m.scored + " scored", "teal") +
+        tile("Missed scams", o.missed, '<a href="/results">See test results</a>', "scam") +
+        tile("False alarms", o.false_alarm, "Genuine messages flagged", "warn") +
+        "</div>" +
+        '<p class="meta" style="margin:-6px 0 18px">From <code>out/metrics.json</code> · run <code>' + SC.escape(m.run_id) + "</code> · " + SC.escape(m.model) + "</p>";
+    }
+
+    function renderCard(md) {
+      var doc = document.getElementById("doc");
+      if (!md) {
+        doc.innerHTML = '<div class="error-box">No Governance Card yet. Run the governance agent in <code>governance/</code>.</div>';
+        return;
+      }
+      // The interactive checklist below replaces the card's static sign-off table.
+      md = md.replace(/\n## (?:\d+\.\s*)?Sign-off[\s\S]*$/i, "\n");
+      var r = renderMarkdown(md);
+      doc.innerHTML = r.html;
+      r.sections.push({ id: "signoff", text: "Sign-off" });
+      document.getElementById("toc").innerHTML = r.sections.map(function (s) {
+        return '<a href="#' + s.id + '">' + SC.escape(s.text) + "</a>";
+      }).join("");
+    }
+
+    var checklist = {}, signoffs = {};
+
+    function renderSignoffs() {
+      var roles = Object.keys(checklist);
+      var done = roles.filter(function (r) { return signoffs[r]; }).length;
+      document.getElementById("signoff-count").innerHTML = done + " of " + roles.length +
+        (done === roles.length ? ' <span class="pill pass">All roles signed</span>' : ' <span class="pill false-alarm">Not ready for rollout</span>');
+
+      document.getElementById("signoffs").innerHTML = roles.map(function (role, ri) {
+        var s = signoffs[role];
+        var items = checklist[role].map(function (item, ii) {
+          var id = "c" + ri + "-" + ii;
+          return '<li><input type="checkbox" id="' + id + '"' + (s ? " checked disabled" : "") + '><label for="' + id + '">' + SC.escape(item) + "</label></li>";
+        }).join("");
+        var footer = s
+          ? '<div class="signed-by">Signed by ' + SC.escape(s.name) + " · " + SC.escape(s.timestamp.replace("T", " ").replace("+00:00", " UTC")) + "</div>"
+          : '<label class="hint" for="n' + ri + '" style="display:block;margin:0 0 4px">Name</label>' +
+            '<div class="row"><input type="text" id="n' + ri + '" maxlength="100" placeholder="Reviewer name" style="flex:1;min-width:140px">' +
+            '<button type="button" data-role="' + ri + '" disabled>Sign off</button></div><div class="hint err" id="e' + ri + '"></div>';
+        return '<div class="role' + (s ? " done" : "") + '"><h3>' + SC.escape(role) +
+          '<span class="state ' + (s ? "signed" : "pending") + '">' + (s ? "Signed" : "Pending") + "</span></h3><ul>" + items + "</ul>" + footer + "</div>";
+      }).join("");
+
+      roles.forEach(function (role, ri) {
+        if (signoffs[role]) return;
+        var btn = document.querySelector('[data-role="' + ri + '"]');
+        var name = document.getElementById("n" + ri);
+        var boxes = checklist[role].map(function (_, ii) { return document.getElementById("c" + ri + "-" + ii); });
+        function update() { btn.disabled = !(name.value.trim() && boxes.every(function (b) { return b.checked; })); }
+        boxes.forEach(function (b) { b.addEventListener("change", update); });
+        name.addEventListener("input", update);
+        btn.addEventListener("click", function () {
+          btn.disabled = true;
+          SC.postJSON("/api/signoff", { role: role, name: name.value.trim(), items: checklist[role] })
+            .then(function (rec) { signoffs[role] = rec; renderSignoffs(); })
+            .catch(function (e) { document.getElementById("e" + ri).textContent = e.message; update(); });
+        });
+      });
+    }
+
+    SC.getJSON("/api/governance").then(function (d) {
+      renderSummary(d.metrics);
+      renderCard(d.card);
+      checklist = d.checklist; signoffs = d.signoffs || {};
+      renderSignoffs();
+      if (location.hash) { var t = document.querySelector(location.hash); if (t) t.scrollIntoView(); }
+    }).catch(function () {
+      document.getElementById("doc").innerHTML = '<div class="error-box">' + SC.escape(SC.OFFLINE_MESSAGE) + "</div>";
+    });
+  </script>
+</body>
+</html>

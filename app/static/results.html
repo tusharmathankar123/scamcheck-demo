@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ScamCheck · Test results</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#4f46e5">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ScamCheck">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+</head>
+<body>
+  <main class="wrap">
+    <section class="card hero">
+      <h1>Test results</h1>
+      <p class="lead">25 synthetic messages (obvious scams, subtle scams, genuine and ambiguous) run through the checker. The checker never sees the expected labels. Scoring is strict: only an exact match passes, and “Can’t tell” on a scam counts as a missed scam.</p>
+    </section>
+
+    <div id="content"><p><span class="spinner" aria-hidden="true"></span> Loading results…</p></div>
+  </main>
+
+  <script src="/common.js"></script>
+  <script>
+    // Ordered from most to least cautious, so cautious mistakes sit left of the diagonal.
+    var LABELS = ["Likely scam", "Suspicious", "Can't tell", "Looks safe"];
+    // How cautious each verdict is; a failure is "on the cautious side" when the AI's verdict ranks higher than expected.
+    var CAUTION = { "Looks safe": 0, "Can't tell": 1, "Suspicious": 2, "Likely scam": 3 };
+    var GROUPS = [
+      { key: "missed", title: "Missed scams", help: "A scam rated Looks safe or Can’t tell.", open: true },
+      { key: "false_alarm", title: "False alarms", help: "A genuine message flagged as a scam.", open: true },
+      { key: "error", title: "Errors", help: "The checker gave no usable answer.", open: true, hideIfEmpty: true },
+      { key: "close", title: "Wrong level", help: "Scam caught, but at the wrong level.", open: true },
+      { key: "unsure", title: "Unsure", help: "Not a miss or a false alarm, but not the expected verdict.", open: true },
+      { key: "exact", title: "Passed", help: "Exact match with the expected verdict.", open: false }
+    ];
+    var esc = SC.escape;
+
+    function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+
+    // ---------- 1. Summary ----------
+    function summary(d) {
+      var m = d.metrics, o = m.overall, rows = d.rows;
+      var fails = rows.filter(function (r) { return r.outcome !== "exact" && r.outcome !== "error"; });
+      var cautious = function (r) { return CAUTION[r.verdict] > CAUTION[r.expected]; };
+      var less = fails.filter(function (r) { return !cautious(r); });
+      var count = function (outcome, test) {
+        return fails.filter(function (r) { return r.outcome === outcome && (!test || test(r)); }).length;
+      };
+
+      var parts = [];
+      var n;
+      if ((n = count("missed"))) parts.push(plural(n, "scam missed", "scams missed"));
+      if ((n = count("false_alarm"))) parts.push(plural(n, "genuine message flagged as a scam", "genuine messages flagged as a scam"));
+      if ((n = count("close", cautious))) parts.push(plural(n, "scam rated one level too high", "scams rated one level too high"));
+      if ((n = count("close", function (r) { return !cautious(r); }))) parts.push(plural(n, "scam rated one level too low", "scams rated one level too low"));
+      if ((n = count("unsure", cautious))) parts.push(plural(n, "genuine or ambiguous message treated with more caution than expected", "genuine or ambiguous messages treated with more caution than expected"));
+      if ((n = count("unsure", function (r) { return !cautious(r); }))) parts.push(plural(n, "genuine or ambiguous message treated with less caution than expected", "genuine or ambiguous messages treated with less caution than expected"));
+
+      var good = o.missed === 0 && o.false_alarm === 0;
+      var headline = plural(o.missed, "scam missed", "scams missed") + " · " + plural(o.false_alarm, "false alarm", "false alarms");
+      var sentence;
+      if (!fails.length) sentence = "Every scored message got its expected verdict.";
+      else if (!less.length) sentence = "All " + fails.length + " failures were on the cautious side: " + parts.join(", ") + ".";
+      else sentence = "<strong>" + less.length + " of " + fails.length + " failures were less cautious than expected.</strong> " + parts.join(", ") + ".";
+      var errors = m.total - m.scored;
+      if (errors) sentence += " " + plural(errors, "message", "messages") + " got no usable answer (ERROR) and were not scored.";
+
+      var min = d.thresholds.needs_fixes_if_exact_match_below;
+      var exact = o.exact / m.scored;
+      var margin = Math.round((exact - min) * 100);
+      var marginNote = margin >= 0 && margin <= 5 ? " · only " + plural(margin, "point", "points") + " above the minimum" : "";
+
+      return '<section class="card summary ' + (good ? "summary-good" : "summary-bad") + '">' +
+        '<div class="summary-head"><span class="summary-icon" aria-hidden="true">' + (good ? "✓" : "!") + "</span>" +
+        '<p class="summary-headline">' + esc(headline) + "</p></div>" +
+        '<p class="summary-text">' + sentence + "</p>" +
+        '<div class="summary-gate"><span class="gate ' + SC.gateClass(m.gate) + '">' + esc(m.gate) + "</span>" +
+        "<span><strong>" + SC.pct(o.exact, m.scored) + "</strong> exact match · minimum " + Math.round(min * 100) + "%" + marginNote + "</span></div>" +
+        (m.gate_reasons.length ? '<p class="hint">' + m.gate_reasons.map(esc).join(" · ") + "</p>" : "") +
+        '<p class="meta">Latest run <code>' + esc(m.run_id.slice(0, 8)) + "</code> · " + esc(m.backend) + " · " + esc(m.model) +
+        " · " + esc(m.timestamp.replace("T", " ").replace("+00:00", " UTC")) + "</p>" +
+        "</section>" +
+        '<div class="tiles tiles-3">' +
+        tile("Accuracy (exact)", SC.pct(o.exact, m.scored), o.exact + " of " + m.scored + " scored", "primary") +
+        tile("Missed scams", o.missed, o.missed ? "IDs " + m.missed_ids.join(", ") : "None in this run", "scam") +
+        tile("False alarms", o.false_alarm, o.false_alarm ? "IDs " + m.false_alarm_ids.join(", ") : "None in this run", "warn") +
+        "</div>";
+    }
+
+    function tile(label, value, sub, accent) {
+      return '<div class="tile accent-' + accent + '"><div class="label">' + label + '</div><div class="value">' + value +
+        '</div><div class="sub">' + esc(sub) + "</div></div>";
+    }
+
+    // ---------- 2. Expected vs AI verdict grid ----------
+    function cellKind(expected, verdict) {
+      if (verdict === "ERROR") return "error";
+      if (expected === verdict) return "pass";
+      var scamish = { "Likely scam": 1, "Suspicious": 1 };
+      if (scamish[expected]) return scamish[verdict] ? "close" : "missed";
+      if (expected === "Looks safe" && scamish[verdict]) return "false-alarm";
+      return "unsure";
+    }
+
+    function grid(d) {
+      var cols = LABELS.slice();
+      if (d.rows.some(function (r) { return r.verdict === "ERROR"; })) cols.push("ERROR");
+      var cells = {};
+      d.rows.forEach(function (r) { var k = r.expected + "|" + r.verdict; (cells[k] = cells[k] || []).push(r.id); });
+
+      var head = '<tr><th scope="col" class="corner">Expected ↓ · AI said →</th>' +
+        cols.map(function (c) { return '<th scope="col">' + esc(c === "ERROR" ? "Error" : c) + "</th>"; }).join("") + "</tr>";
+      var body = LABELS.map(function (e) {
+        var total = d.rows.filter(function (r) { return r.expected === e; }).length;
+        return '<tr><th scope="row">' + esc(e) + ' <span class="row-total">' + total + "</span></th>" +
+          cols.map(function (v) {
+            var ids = cells[e + "|" + v] || [];
+            var kind = cellKind(e, v);
+            var watch = (kind === "missed" || kind === "false-alarm") ? " watch" : "";
+            if (!ids.length) return '<td class="cell ' + kind + watch + ' empty"><span>0</span></td>';
+            return '<td class="cell ' + kind + watch + '"><button type="button" data-e="' + esc(e) + '" data-v="' + esc(v) +
+              '" aria-label="' + esc("Expected " + e + ", AI said " + v + ": " + plural(ids.length, "message", "messages")) + '">' +
+              ids.length + "</button></td>";
+          }).join("") + "</tr>";
+      }).join("");
+
+      return '<section class="card">' +
+        '<h2 class="card-title">Expected vs AI verdict</h2>' +
+        '<p class="hint">The diagonal is correct. Left of it, the AI was more cautious than expected; right of it, less cautious. Red cells are missed scams. Tap a number to see the messages.</p>' +
+        '<div class="grid-wrap"><table class="verdict-grid"><thead>' + head + "</thead><tbody>" + body + "</tbody></table></div>" +
+        '<div class="grid-legend"><span><i class="sw pass"></i>Correct</span><span><i class="sw close"></i>Wrong level</span>' +
+        '<span><i class="sw unsure"></i>Unsure</span><span><i class="sw false-alarm"></i>False alarm</span><span><i class="sw missed"></i>Missed scam</span></div>' +
+        '<div id="cell-detail" class="cell-detail" aria-live="polite" hidden></div>' +
+        "</section>";
+    }
+
+    // ---------- 3 + 4. Failures first, each message expandable ----------
+    function dots(r, runs) {
+      if (!r.history || r.history.length < 2) return "";
+      var same = r.history.every(function (v) { return v === r.history[0]; });
+      return '<div class="history"><span class="detail-label">Verdict in each run (' + plural(runs.length, "run", "runs") + ", oldest first)</span>" +
+        '<div class="history-row">' + r.history.map(function (v, i) {
+          var latest = i === r.history.length - 1 ? " (latest)" : "";
+          return '<span class="hist ' + SC.verdictClass(v) + '" title="Run ' + (i + 1) + latest + '">' + esc(v || "missing") + "</span>";
+        }).join("") + "</div>" +
+        '<span class="' + (same ? "stable" : "unstable") + '">' + (same ? "Same verdict every time" : "Changed between runs") + "</span></div>";
+    }
+
+    function messageItem(r, runs) {
+      var verdict = r.verdict === "ERROR" ? '<span class="pill missed">ERROR</span>' : SC.verdictBadge(r.verdict);
+      return '<details class="msg" id="msg-' + r.id + '">' +
+        "<summary>" +
+          '<span class="msg-top"><span class="msg-id">#' + r.id + '</span><span class="pill cat">' + esc(r.category) + "</span></span>" +
+          '<span class="msg-verdicts">' + SC.verdictBadge(r.expected) + '<span class="arrow" aria-label="expected, AI said">→</span>' + verdict + "</span>" +
+          '<span class="msg-preview">' + esc(r.message) + "</span>" +
+        "</summary>" +
+        '<div class="msg-body">' +
+          '<blockquote class="msg-text">' + esc(r.message) + "</blockquote>" +
+          (r.why_hard ? '<p><span class="detail-label">Why it’s hard</span>' + esc(r.why_hard) + "</p>" : "") +
+          (r.reasons && r.reasons.length ? '<div><span class="detail-label">AI’s reasons' + (r.confidence ? " (" + esc(r.confidence) + " confidence)" : "") +
+            "</span><ol>" + r.reasons.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ol></div>" : "") +
+          dots(r, runs) +
+        "</div></details>";
+    }
+
+    function groups(d) {
+      return '<section class="card"><h2 class="card-title">Messages</h2>' +
+        '<p class="hint">Failures first. Tap a message for the AI’s reasons, why it’s hard, and its verdict in each run.</p>' +
+        GROUPS.map(function (g) {
+          var items = d.rows.filter(function (r) { return r.outcome === g.key; });
+          if (!items.length && g.hideIfEmpty) return "";
+          var cls = "group g-" + g.key + (items.length ? "" : " g-empty");
+          if (!items.length) {
+            return '<div class="' + cls + '"><div class="group-head"><span class="group-title">' + g.title +
+              '</span><span class="group-count">0</span></div><p class="group-none">✓ None in this run</p></div>';
+          }
+          return '<details class="' + cls + '"' + (g.open ? " open" : "") + ' data-group="' + g.key + '">' +
+            '<summary class="group-head"><span class="group-title">' + g.title + '</span><span class="group-count">' + items.length +
+            '</span><span class="group-help">' + g.help + "</span></summary>" +
+            '<div class="group-items">' + items.map(function (r) { return messageItem(r, d.history_runs); }).join("") + "</div></details>";
+        }).join("") + "</section>";
+    }
+
+    // ---------- Page ----------
+    function openMessage(id, scroll) {
+      var el = document.getElementById("msg-" + id);
+      if (!el) return;
+      var group = el.closest("details.group");
+      if (group) group.open = true;
+      el.open = true;
+      if (scroll) el.scrollIntoView({ block: "start", behavior: "smooth" });
+    }
+
+    function render(d) {
+      var content = document.getElementById("content");
+      content.innerHTML = summary(d) + grid(d) + groups(d);
+
+      var detail = document.getElementById("cell-detail");
+      content.querySelectorAll(".verdict-grid button").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var e = b.getAttribute("data-e"), v = b.getAttribute("data-v");
+          var ids = d.rows.filter(function (r) { return r.expected === e && r.verdict === v; }).map(function (r) { return r.id; });
+          content.querySelectorAll(".verdict-grid button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+          detail.hidden = false;
+          detail.innerHTML = "<strong>Expected " + esc(e) + ", AI said " + esc(v === "ERROR" ? "Error" : v) + ":</strong> " +
+            ids.map(function (id) { return '<a href="#msg-' + id + '" data-id="' + id + '">#' + id + "</a>"; }).join(" ");
+          detail.querySelectorAll("a").forEach(function (a) {
+            a.addEventListener("click", function (ev) {
+              ev.preventDefault();
+              history.replaceState(null, "", "#msg-" + a.getAttribute("data-id"));
+              openMessage(a.getAttribute("data-id"), true);
+            });
+          });
+        });
+      });
+
+      openFromHash();
+    }
+
+    // Open the message named in the address (#msg-14), e.g. when arriving from a Governance Card link.
+    // Deferred a moment so the browser's own handling of the address on page load can't close it again.
+    function openFromHash() {
+      var m = /^#msg-(\d+)$/.exec(location.hash);
+      if (m) setTimeout(function () { openMessage(m[1], true); }, 60);
+    }
+    window.addEventListener("hashchange", openFromHash);
+
+    SC.getJSON("/api/results").then(function (d) {
+      if (d.error) {
+        document.getElementById("content").innerHTML = '<div class="error-box"><strong>Results unavailable.</strong> ' + esc(d.error) +
+          "<br>Run <code>run_checks.py</code> to create a complete run.</div>";
+        return;
+      }
+      render(d);
+    }).catch(function (e) {
+      document.getElementById("content").innerHTML = '<div class="error-box">' + esc(e.message) + "</div>";
+    });
+  </script>
+</body>
+</html>

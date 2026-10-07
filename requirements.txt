@@ -1,0 +1,2 @@
+# Runtime library for the hosted app. Version matches the one tested locally.
+anthropic==1.11.0

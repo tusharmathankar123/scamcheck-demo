@@ -1,0 +1,54 @@
+{
+  "run_id": "9179307e-f81f-4c42-b6da-f0180fb5f454",
+  "prompt_version": "04f93fcd13a059e10c635b23a1785baf63a7a4c9bb85436470d5955407a1b8bf",
+  "model": "claude-sonnet-5-5",
+  "backend": "api",
+  "timestamp": "2026-10-07T15:12:18+00:00",
+  "total": 25,
+  "scored": 25,
+  "overall": {
+    "exact": 18,
+    "close": 2,
+    "missed": 0,
+    "false_alarm": 0,
+    "unsure": 5
+  },
+  "by_category": {
+    "Obvious scam": {
+      "total": 9,
+      "exact": 9,
+      "close": 0,
+      "missed": 0,
+      "false_alarm": 0,
+      "unsure": 0
+    },
+    "Subtle scam": {
+      "total": 8,
+      "exact": 6,
+      "close": 2,
+      "missed": 0,
+      "false_alarm": 0,
+      "unsure": 0
+    },
+    "Genuine": {
+      "total": 6,
+      "exact": 2,
+      "close": 0,
+      "missed": 0,
+      "false_alarm": 0,
+      "unsure": 4
+    },
+    "Ambiguous": {
+      "total": 2,
+      "exact": 1,
+      "close": 0,
+      "missed": 0,
+      "false_alarm": 0,
+      "unsure": 1
+    }
+  },
+  "missed_ids": [],
+  "false_alarm_ids": [],
+  "gate": "Ready for human review",
+  "gate_reasons": []
+}

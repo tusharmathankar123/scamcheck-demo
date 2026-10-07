@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ScamCheck · Sign in</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#4f46e5">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ScamCheck">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+</head>
+<body class="login-page">
+  <main class="wrap">
+    <section class="card hero">
+      <h1>Sign in to ScamCheck</h1>
+      <p class="lead">This demo is private. Enter the access code you were given. You’ll stay signed in on this device for 7 days.</p>
+    </section>
+
+    <form class="card login-form" id="login" novalidate>
+      <label class="field-label" for="code">Access code</label>
+      <input type="password" id="code" name="code" autocomplete="current-password" autocapitalize="off" spellcheck="false" required>
+      <div class="row" style="margin-top:14px">
+        <button type="submit" id="go">Sign in</button>
+        <span id="status" class="hint" style="margin:0" aria-live="polite"></span>
+      </div>
+      <p class="hint">Don’t have a code? Ask the person running the demo.</p>
+    </form>
+  </main>
+
+  <script src="/common.js"></script>
+  <script>
+    var form = document.getElementById("login");
+    var input = document.getElementById("code");
+    var button = document.getElementById("go");
+    var statusEl = document.getElementById("status");
+    var next = new URLSearchParams(location.search).get("next") || "/";
+    input.focus();
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var code = input.value.trim();
+      if (!code) { statusEl.textContent = "Enter the access code."; input.focus(); return; }
+      button.disabled = true;
+      statusEl.textContent = "Checking…";
+      SC.postJSON("/api/login", { code: code, next: next })
+        .then(function (r) { location.replace(r.next || "/"); })
+        .catch(function (err) {
+          statusEl.innerHTML = '<span class="login-error">' + SC.escape(err.message) + "</span>";
+          button.disabled = false;
+          input.select();
+        });
+    });
+  </script>
+</body>
+</html>

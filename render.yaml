@@ -1,0 +1,38 @@
+# Render Blueprint for the ScamCheck demo: one web service in Frankfurt with a persistent disk for its logs.
+# Secrets are NOT in this file: Render asks for ANTHROPIC_API_KEY and SCAMCHECK_ACCESS_CODE when the
+# Blueprint is applied (sync: false) and generates the session secret itself.
+services:
+  - type: web
+    name: scamcheck
+    runtime: python
+    region: frankfurt
+    plan: starter            # paid plan: needed for the persistent disk; a disk also keeps it to one instance
+    buildCommand: pip install -r requirements.txt
+    startCommand: python app/server.py
+    healthCheckPath: /api/me
+    autoDeploy: false        # deploy on purpose, not on every push (change control)
+    disk:
+      name: scamcheck-logs
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: SCAMCHECK_BACKEND
+        value: api
+      - key: SCAMCHECK_HOST
+        value: 0.0.0.0
+      - key: SCAMCHECK_TRUST_PROXY
+        value: "1"
+      - key: SCAMCHECK_LOG_DIR
+        value: /var/data/logs
+      - key: SCAMCHECK_DEVICE_DAILY_LIMIT
+        value: "20"
+      - key: SCAMCHECK_DAILY_LIMIT
+        value: "200"
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: SCAMCHECK_ACCESS_CODE
+        sync: false
+      - key: SCAMCHECK_SESSION_SECRET
+        generateValue: true

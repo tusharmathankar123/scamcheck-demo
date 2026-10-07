@@ -1,0 +1,8 @@
+# Never ship secrets, local environments or local logs.
+.env
+.env.*
+!.env.example
+.venv/
+**/__pycache__/
+app/logs/
+.DS_Store

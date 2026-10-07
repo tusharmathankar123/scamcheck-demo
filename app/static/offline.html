@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ScamCheck · Offline</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#4f46e5">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ScamCheck">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+</head>
+<body>
+  <main class="wrap">
+    <section class="card hero">
+      <h1>You’re offline</h1>
+      <p class="lead">ScamCheck needs a connection to check a message. Nothing you typed has been sent or saved.</p>
+    </section>
+    <div class="card">
+      <h3 style="margin-top:0">If you’re worried about a message right now</h3>
+      <ul>
+        <li>Don’t click links, open attachments or reply.</li>
+        <li>Contact your bank using the number on the back of your card or its official website.</li>
+        <li>Report it to your bank and your national fraud reporting service.</li>
+      </ul>
+      <p style="margin-bottom:0"><button type="button" onclick="location.reload()">Try again</button></p>
+    </div>
+  </main>
+  <script src="/common.js"></script>
+</body>
+</html>

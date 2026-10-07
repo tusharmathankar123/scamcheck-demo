@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ScamCheck · Checker</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#4f46e5">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ScamCheck">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+</head>
+<body>
+  <main class="wrap">
+    <section class="card hero">
+      <h1>Is this message a scam?</h1>
+      <p class="lead">Paste a suspicious text, email or chat message. An AI model gives a verdict, its reasons and safe next steps. It can be wrong, and it is allowed to say “Can’t tell”.</p>
+    </section>
+
+    <div class="card">
+      <label class="field-label" for="message">Message</label>
+      <textarea id="message" maxlength="2000" placeholder="Paste a synthetic message here…"></textarea>
+      <div class="row space" style="margin-top:10px">
+        <div class="hint"><span id="count">0</span> / 2000 characters. Never paste real messages, names, numbers or account details.</div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <span class="hint" style="margin:0">Try a synthetic example:</span>
+        <button type="button" class="chip" data-sample="SwiftPost: Your parcel is on hold due to an unpaid €1.99 delivery fee. Pay within 12 hours or it will be returned: http://swiftpost-redelivery.example.test/pay">Parcel fee</button>
+        <button type="button" class="chip" data-sample="Hi Sarah, following our call, please note our bank details have changed for this month's invoice (INV-2291). Updated IBAN is attached. Please confirm once paid. Regards, Mark">Invoice change</button>
+        <button type="button" class="chip" data-sample="Running 10 mins late, can you grab us a table? Also bring that book I lent you!">Friend running late</button>
+        <button type="button" class="chip" data-sample="Hi, this is your bank. Please call us back on the number on the back of your card about a recent transaction.">Bank callback</button>
+      </div>
+      <div class="row" style="margin-top:16px">
+        <button type="button" id="check">Check message</button>
+        <button type="button" id="clear" class="secondary">Clear</button>
+        <span id="status" class="hint" style="margin:0" aria-live="polite"></span>
+      </div>
+      <div class="hint" id="remaining-line" hidden>
+        <span class="remaining" id="remaining"></span> checks left today on this device.
+      </div>
+    </div>
+
+    <div id="result" aria-live="polite"></div>
+  </main>
+
+  <script src="/common.js"></script>
+  <script>
+    var box = document.getElementById("message");
+    var btn = document.getElementById("check");
+    var statusEl = document.getElementById("status");
+    var out = document.getElementById("result");
+    var count = document.getElementById("count");
+
+    var CONFIDENCE_NOTES = {
+      high: "High confidence. The checker is fairly sure, but it can still be wrong.",
+      medium: "Medium confidence. Weigh this against what you know about the sender.",
+      low: "Low confidence. Treat this as a prompt to check, not as an answer."
+    };
+    var STANDARD_STEPS = [
+      "Don’t click links, open attachments or reply to the message.",
+      "Contact your bank using the number on the back of your card or its official website, never a number or link in the message.",
+      "Report it: to your bank, and to your national fraud reporting service."
+    ];
+
+    function updateCount() { count.textContent = box.value.length; }
+    box.addEventListener("input", updateCount);
+
+    document.querySelectorAll("[data-sample]").forEach(function (b) {
+      b.addEventListener("click", function () { box.value = b.getAttribute("data-sample"); updateCount(); box.focus(); });
+    });
+    document.getElementById("clear").addEventListener("click", function () {
+      box.value = ""; updateCount(); out.innerHTML = ""; statusEl.textContent = ""; box.focus();
+    });
+
+    function list(items, tag) {
+      return "<" + tag + ">" + items.map(function (i) { return "<li>" + SC.escape(i) + "</li>"; }).join("") + "</" + tag + ">";
+    }
+
+    function showRemaining(n) {
+      if (typeof n !== "number") return;
+      document.getElementById("remaining").textContent = n;
+      document.getElementById("remaining-line").hidden = false;
+    }
+    SC.getJSON("/api/me").then(function (me) { if (me.access_required) showRemaining(me.remaining); }).catch(function () {});
+
+    function render(r) {
+      var verdict = r.failed ? "Can't tell" : r.verdict;
+      var cls = SC.verdictClass(verdict);
+      var html = '<div class="card result ' + cls + '-border">' +
+        '<div class="hint" style="margin:0 0 6px">Verdict</div>' + SC.verdictBadge(verdict, "big");
+      if (r.failed) {
+        html += '<p class="confidence">The checker could not produce a reliable result for this message, so treat it with caution. This has been logged.</p>';
+      } else {
+        html += '<p class="confidence">' + SC.escape(CONFIDENCE_NOTES[r.confidence] || "") + "</p>" +
+          "<h3>Why</h3>" + list(r.reasons, "ol");
+      }
+      html += '<h3>What to do next</h3><div class="steps">' + list(STANDARD_STEPS, "ul") + "</div>";
+      if (!r.failed && r.next_steps && r.next_steps.length) {
+        html += "<h3>Also suggested for this message</h3>" + list(r.next_steps, "ul");
+      }
+      html += '<div class="feedback" id="feedback"><div class="row"><strong>Was this right?</strong>' +
+        '<button type="button" class="secondary" data-answer="yes">👍 Yes</button>' +
+        '<button type="button" class="secondary" data-answer="no">👎 No</button></div>' +
+        '<div class="hint">Your answer is logged with this check’s ID to help reviewers spot mistakes. The message text is not stored.</div></div>' +
+        "</div>";
+      out.innerHTML = html;
+
+      out.querySelectorAll("[data-answer]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var fb = document.getElementById("feedback");
+          fb.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
+          SC.postJSON("/api/feedback", { check_id: r.check_id, answer: b.getAttribute("data-answer") })
+            .then(function () { fb.innerHTML = '<span class="thanks">Thanks, your feedback has been logged.</span>'; })
+            .catch(function (e) { fb.insertAdjacentHTML("beforeend", '<div class="error-box" style="margin-top:8px">' + SC.escape(e.message) + "</div>"); });
+        });
+      });
+    }
+
+    btn.addEventListener("click", function () {
+      var text = box.value.trim();
+      if (!text) { statusEl.textContent = "Paste a message first."; box.focus(); return; }
+      btn.disabled = true;
+      out.innerHTML = "";
+      statusEl.innerHTML = '<span class="spinner" aria-hidden="true"></span> Checking… this takes about 5–10 seconds';
+      SC.postJSON("/api/check", { message: text })
+        .then(function (r) { statusEl.textContent = ""; render(r); showRemaining(r.remaining); })
+        .catch(function (e) { statusEl.textContent = ""; out.innerHTML = '<div class="card result"><div class="error-box">' + SC.escape(e.message) + "</div></div>"; })
+        .then(function () { btn.disabled = false; });
+    });
+  </script>
+</body>
+</html>

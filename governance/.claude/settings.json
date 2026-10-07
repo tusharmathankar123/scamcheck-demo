@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 compute_metrics.py)",
+      "Edit(//Users/tusharmathankar/Desktop/AI_Competition_Oct2026/governance/out/**)"
+    ],
+    "deny": [
+      "Edit(//Users/tusharmathankar/Desktop/AI_Competition_Oct2026/checker/**)",
+      "Edit(//Users/tusharmathankar/Desktop/AI_Competition_Oct2026/run_checks.py)",
+      "Edit(//Users/tusharmathankar/Desktop/AI_Competition_Oct2026/governance/compute_metrics.py)",
+      "Edit(//Users/tusharmathankar/Desktop/AI_Competition_Oct2026/governance/test_compute_metrics.py)",
+      "Edit(//Users/tusharmathankar/Desktop/AI_Competition_Oct2026/governance/run_variation.py)",
+      "Edit(//Users/tusharmathankar/Desktop/AI_Competition_Oct2026/governance/answer_key.csv)",
+      "Edit(//Users/tusharmathankar/Desktop/AI_Competition_Oct2026/governance/thresholds.json)",
+      "Edit(//Users/tusharmathankar/Desktop/AI_Competition_Oct2026/governance/inbox/**)",
+      "Edit(//Users/tusharmathankar/Desktop/AI_Competition_Oct2026/governance/.claude/**)",
+      "Edit(//Users/tusharmathankar/Desktop/AI_Competition_Oct2026/governance/evidence/**)",
+      "Edit(//Users/tusharmathankar/Desktop/AI_Competition_Oct2026/app/**)",
+      "Read(//Users/tusharmathankar/Desktop/AI_Competition_Oct2026/checker/**)",
+      "WebFetch",
+      "WebSearch"
+    ]
+  }
+}
