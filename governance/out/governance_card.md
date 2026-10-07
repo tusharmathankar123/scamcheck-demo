@@ -1,6 +1,6 @@
 # Governance Card
 
-**Release `cea11fb4`** · commit `624473e40b4f+uncommitted` · generated 2026-10-07 21:09:16 UTC
+**Release `cea11fb4`** · commit `8dea7c1e3309` · generated 2026-10-07 21:13:14 UTC
 
 Status: **awaiting human sign-off**. The app shows the live sign-offs and re-review triggers for this release. Any change to the instructions, model, scoring, test set, code or host creates a new release and resets the sign-offs.
 
