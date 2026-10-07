@@ -142,6 +142,17 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(conn.getresponse().status, 200)  # a different client is unaffected
         conn.close()
 
+    def test_client_ip_header_missing_never_falls_back_to_forwarded_for(self):
+        self.configure(SCAMCHECK_CLIENT_IP_HEADER="CF-Connecting-IP", SCAMCHECK_TRUST_PROXY="1")
+        import http.client as hc
+        for i in range(server.LOGIN_MAX_FAILURES + 1):
+            conn = hc.HTTPConnection("127.0.0.1", self.port, timeout=5)
+            conn.request("POST", "/api/login", json.dumps({"code": "wrong"}),
+                         {"Content-Type": "application/json", "X-Forwarded-For": "10.0.0.%d" % i})
+            status = conn.getresponse().status
+            conn.close()
+        self.assertEqual(status, 429)  # faked forwarded addresses did not dodge the lockout
+
     def test_right_code_sets_safe_cookie(self):
         res, body = self.request("POST", "/api/login", {"code": CODE, "next": "/governance"})
         self.assertEqual(body["next"], "/governance")

@@ -24,6 +24,8 @@ services:
         value: 0.0.0.0
       - key: SCAMCHECK_TRUST_PROXY
         value: "1"
+      - key: SCAMCHECK_CLIENT_IP_HEADER   # set by Cloudflare in front of Render; visitors can't fake it
+        value: CF-Connecting-IP
       - key: SCAMCHECK_LOG_DIR
         value: /var/data/logs
       - key: SCAMCHECK_DEVICE_DAILY_LIMIT

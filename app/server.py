@@ -274,8 +274,10 @@ class Handler(BaseHTTPRequestHandler):
     # ----- helpers -----
     def client_address_text(self):
         header = CONFIG["client_ip_header"]
-        if header and self.headers.get(header):
-            return self.headers.get(header).strip()
+        if header:
+            # Set by the host's edge (e.g. Cloudflare's CF-Connecting-IP), which visitors can't fake. If it is
+            # missing, don't fall back to headers a visitor can supply: share one "unknown" lockout bucket.
+            return (self.headers.get(header) or "").strip() or "unknown-client"
         if CONFIG["trust_proxy"]:
             # The host's front end appends the real client address last; earlier entries can be
             # supplied by the client itself, so only the last one is trusted.
