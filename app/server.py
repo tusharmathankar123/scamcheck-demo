@@ -33,7 +33,7 @@ import uuid
 from http.cookies import SimpleCookie
 from urllib.parse import parse_qs, quote, urlsplit
 from collections import OrderedDict
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -46,6 +46,7 @@ sys.path.insert(0, str(GOV))
 import access  # noqa: E402
 import compute_metrics  # noqa: E402
 import logstore  # noqa: E402
+import release as release_mod  # noqa: E402
 import run_checks  # noqa: E402
 
 STATIC = APP / "static"
@@ -96,6 +97,8 @@ SECURITY_HEADERS = {
 }
 
 CONFIG = {}
+_feedback_lock = threading.Lock()
+_signoff_lock = threading.Lock()
 
 
 class ConfigError(Exception):
@@ -139,6 +142,9 @@ def configure(env=None):
         "usage": usage,
     })
     usage.rebuild(store.read_since("checks", access.utc_day()))
+    # The release this server is running, and the human-owned decision it is judged against.
+    CONFIG["decision"] = json.loads((GOV / "decision.json").read_text(encoding="utf-8"))
+    CONFIG["release"] = release_mod.build_release(ROOT, CONFIG["decision"])
     return CONFIG
 
 
@@ -192,11 +198,82 @@ def check(body, device):
 
 
 def feedback(body, device):
+    """One answer per check, and only from the device that made the check."""
     check_id, answer = body.get("check_id"), body.get("answer")
-    if answer not in ("yes", "no") or not isinstance(check_id, str) or not CONFIG["store"].exists("checks", "check_id", check_id):
+    if answer not in ("yes", "no") or not isinstance(check_id, str):
         return 400, {"error": "Unknown check or answer."}
-    append_log("feedback", {"check_id": check_id, "timestamp": now(), "answer": answer})
+    store = CONFIG["store"]
+    with _feedback_lock:
+        made = store.find("checks", "check_id", check_id)
+        if made is None:
+            return 400, {"error": "Unknown check or answer."}
+        if made.get("device") != device:
+            return 403, {"error": "You can only rate your own checks."}
+        if store.exists("feedback", "check_id", check_id):
+            return 409, {"error": "This check has already been rated."}
+        append_log("feedback", {"check_id": check_id, "timestamp": now(), "answer": answer, "device": device})
     return 200, {"ok": True}
+
+
+def card_release():
+    """The release the Governance Card was built for (out/facts.json), or None if there is no card."""
+    path = GOV / "out" / "facts.json"
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))["release"]["release_id"]
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def current_signoffs():
+    """The latest sign-off per role for the release this server is running."""
+    live = CONFIG["release"]["release_id"]
+    latest = {}
+    for s in CONFIG["store"].read_all("signoffs"):
+        if s.get("release_id") == live:
+            latest[s["role"]] = s
+    return latest
+
+
+def live_status(at=None):
+    """Re-review triggers from the last N days of logs, plus the release and sign-off state."""
+    at = at or datetime.now(timezone.utc)
+    t = CONFIG["decision"]["triggers"]
+    since = (at - timedelta(days=t["window_days"])).isoformat(timespec="seconds")
+    checks = CONFIG["store"].read_since("checks", since)
+    answers = CONFIG["store"].read_since("feedback", since)
+    downs = sum(1 for a in answers if a.get("answer") == "no")
+    errors = sum(1 for c in checks if c.get("error"))
+    triggers = []
+    if len(answers) >= t["thumbs_down_min_answers"] and downs / len(answers) > t["thumbs_down_rate_over"]:
+        triggers.append({"id": "thumbs_down", "text": "{:.0%} of “Was this right?” answers were 👎 in the last {} days "
+                         "(limit {:.0%})".format(downs / len(answers), t["window_days"], t["thumbs_down_rate_over"])})
+    if len(checks) >= t["error_min_checks"] and errors / len(checks) > t["error_rate_over"]:
+        triggers.append({"id": "errors", "text": "{:.0%} of live checks ended in an error in the last {} days "
+                         "(limit {:.0%})".format(errors / len(checks), t["window_days"], t["error_rate_over"])})
+    valid_until = CONFIG["decision"]["decision"]["valid_until"]
+    expired = at.date() > date.fromisoformat(valid_until)
+    live, card = CONFIG["release"]["release_id"], card_release()
+    signed = current_signoffs()
+    if card != live:
+        state = "not_reviewed"
+    elif expired:
+        state = "expired"
+    elif triggers:
+        state = "re_review"
+    elif len(signed) == len(ROLES):
+        state = "reviewed"
+    else:
+        state = "awaiting"
+    return {
+        "state": state, "release_id": live, "card_release_id": card, "commit": CONFIG["release"]["commit"],
+        "signoffs": len(signed), "roles": len(ROLES), "valid_until": valid_until, "expired": expired,
+        "triggers": triggers,
+        "monitoring": {"window_days": t["window_days"], "checks": len(checks), "errors": errors,
+                       "error_rate_over": t["error_rate_over"], "error_min_checks": t["error_min_checks"],
+                       "answers": len(answers), "thumbs_down": downs,
+                       "thumbs_down_rate_over": t["thumbs_down_rate_over"],
+                       "thumbs_down_min_answers": t["thumbs_down_min_answers"]},
+    }
 
 
 def results():
@@ -238,27 +315,32 @@ def results():
 
 
 def governance():
-    card_path, metrics_path = GOV / "out" / "governance_card.md", GOV / "out" / "metrics.json"
-    latest = {}
-    for s in CONFIG["store"].read_all("signoffs"):
-        latest[s["role"]] = s
+    card_path, facts_path = GOV / "out" / "governance_card.md", GOV / "out" / "facts.json"
     return 200, {
         "card": card_path.read_text(encoding="utf-8") if card_path.exists() else None,
-        "metrics": json.loads(metrics_path.read_text(encoding="utf-8")) if metrics_path.exists() else None,
+        "facts": json.loads(facts_path.read_text(encoding="utf-8")) if facts_path.exists() else None,
+        "status": live_status(),
         "checklist": CHECKLIST,
-        "signoffs": latest,
+        "signoffs": current_signoffs(),
     }
 
 
 def signoff(body, device):
+    """A sign-off is for the exact release this server runs, and only once that release has a card."""
     role, name = body.get("role"), str(body.get("name", "")).strip()
     items = body.get("items")
     if role not in ROLES or not name or len(name) > 100:
         return 400, {"error": "Choose a role and enter a name."}
     if items != CHECKLIST[role]:
         return 400, {"error": "Confirm every checklist item first."}
-    record = {"role": role, "name": name, "items": items, "timestamp": now()}
-    append_log("signoffs", record)
+    live = CONFIG["release"]["release_id"]
+    if card_release() != live:
+        return 409, {"error": "Release {} has no Governance Card yet, so it can't be signed off.".format(live)}
+    with _signoff_lock:
+        if role in current_signoffs():
+            return 409, {"error": "{} has already signed off release {}.".format(role, live)}
+        record = {"role": role, "name": name, "items": items, "release_id": live, "timestamp": now()}
+        append_log("signoffs", record)
     return 200, record
 
 
@@ -359,6 +441,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(*results())
         if path == "/api/governance":
             return self.send_json(*governance())
+        if path == "/api/status":
+            return self.send_json(200, live_status())
         self.serve_file(PAGES.get(path) or path.lstrip("/"))
 
     def read_body(self):

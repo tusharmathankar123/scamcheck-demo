@@ -46,7 +46,28 @@
   if (main) shell.appendChild(main);
   document.body.insertBefore(footer, shell.nextSibling);
 
+  // Release status: which release is running and whether it has been reviewed (signed-in pages only).
+  var STATES = {
+    reviewed: ["ok", "✓ Reviewed", "all {n} sign-offs recorded"],
+    awaiting: ["wait", "Awaiting sign-off", "{s} of {n} sign-offs"],
+    re_review: ["bad", "⚠ Re-review needed", "a live trigger fired"],
+    not_reviewed: ["bad", "⚠ Not reviewed", "this release has no Governance Card"],
+    expired: ["bad", "⚠ Approval ended", "valid until {until}"]
+  };
   if (!document.body.classList.contains("login-page")) {
+    fetch("/api/status", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) {
+      if (!st) return;
+      var meta = STATES[st.state] || STATES.not_reviewed;
+      var strip = document.createElement("a");
+      strip.href = "/governance";
+      strip.className = "release-strip release-" + meta[0];
+      strip.innerHTML = '<span class="release-id">Release <b>' + SC.escape(st.release_id) + "</b></span>" +
+        '<span class="release-state">' + meta[1] + "</span>" +
+        '<span class="release-detail">' + SC.escape(meta[2].replace("{n}", st.roles).replace("{s}", st.signoffs)
+          .replace("{until}", st.valid_until)) + (st.triggers.length ? " · " + SC.escape(st.triggers[0].text) : "") + "</span>";
+      banner.parentNode.insertBefore(strip, banner.nextSibling);
+    }).catch(function () { /* offline: no strip */ });
+
     fetch("/api/me", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (me) {
       if (!me.access_required || !me.signed_in) return;
       var out = document.createElement("button");

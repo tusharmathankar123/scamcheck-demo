@@ -35,5 +35,9 @@ class FileLogStore:
         """Records whose ISO timestamp is on or after the given day (YYYY-MM-DD)."""
         return [r for r in self.read_all(name) if str(r.get("timestamp", "")) >= timestamp_prefix]
 
+    def find(self, name, key, value):
+        """The first record whose key equals value, or None."""
+        return next((r for r in self.read_all(name) if r.get(key) == value), None)
+
     def exists(self, name, key, value):
-        return any(r.get(key) == value for r in self.read_all(name))
+        return self.find(name, key, value) is not None

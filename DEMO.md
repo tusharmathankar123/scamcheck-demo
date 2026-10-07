@@ -1,38 +1,33 @@
-# Demo run-of-show (about 6 minutes)
+# Demo run-of-show (about 7 minutes)
 
-Synthetic data only. Everything below was pre-run on 2026-10-07: 3 full runs, latest run `05fe957a`, prompt_version `04f93fcd…`.
+Synthetic data only. The live app is https://scamcheck-t0di.onrender.com (access code in Render's settings; never on screen).
 
 ## Before you go on stage
 
-1. Start the app and open http://127.0.0.1:8765:
-   ```bash
-   python3 app/server.py
-   ```
-2. Check the Checker page gives a verdict for one sample (this also confirms `claude` is still logged in).
-3. Have a terminal open in `governance/` for step 5.
-4. Start the backup recording: press Cmd+Shift+5, choose "Record entire screen", run through steps 1–6 once, and save it to the desktop.
+1. On the phone and the laptop, open the app and sign in. Check the release strip under the yellow notice says the release on the card (for example `cea11fb4`, **Awaiting sign-off**).
+2. Run one sample on the Checker, so you know the API key and limits are fine (each device has 20 checks a day).
+3. Open the explainer page (claude.ai artifact *How ScamCheck Works*) in another tab.
+4. Start a backup screen recording (Cmd+Shift+5 → Record entire screen), run steps 1–6 once, and keep it.
 
 ## On stage
 
-1. **Checker (1 min).** Click "Invoice change", then "Check message". While it runs, say that the checker agent has no tools and never sees the answer key. Read out the verdict and one reason. Click "Was this right?".
-2. **Test results (1 min).** 80% exact match in the latest run, 0 missed scams, 0 false alarms. Scoring is strict: "Likely scam" when "Suspicious" was expected is a fail.
-3. **Trace one failure from the log to the card (1.5 min).** Use message 14 (energy provider direct debit):
-   - Test results page: row 14, expected Suspicious, AI said Likely scam, "Fail · wrong level".
-   - Run log: `governance/inbox/runs.jsonl`, run `05fe957a`, message_id 14 has the verdict, confidence and the three reasons.
-   - Governance Card page, Known limitations: the ID 14 link goes back to row 14.
-4. **Run-to-run variation (1 min).** On the Governance Card, Known limitations: 3 runs gave 72%, 72% and 80%. Messages 18, 21 and 24 changed verdict between runs. Say that the latest run happens to be the best one, and the card says so.
-5. **What a missed scam does to the gate (1 min).** No run produced a missed scam, so show it with the hand-made test log instead:
-   ```bash
-   python3 -m unittest test_compute_metrics.MetricsTest.test_two_missed_subtle_scams_including_cant_tell test_compute_metrics.MetricsTest.test_missed_obvious_scam_blocks -v
-   ```
-   Two missed subtle scams give "Needs fixes"; one missed obvious scam gives "Blocked".
-6. **Sign-off (30 s).** Scroll to the checklist: 0 of 5 recorded, "Not ready for rollout". Say it out loud: the governance agent never approves; named humans do.
+1. **The problem and the answer (1 min).** Explainer, sections 1–2: two AIs kept apart, plain code in between, people sign off. The one line: *the AI is measured, it can't mark its own homework, and people sign for a specific version.*
+2. **A live check, on the phone (1 min).** Open the installed app, tap *Invoice change* → Check message. Point at the verdict, the three reasons, the safe next steps, and "19 checks left today". Tap 👍 or 👎.
+3. **Test results (1 min).** The summary line: *0 scams missed, 0 false alarms; every failure on the cautious side.* Tap the 4 in the grid (genuine messages rated Can't tell), then ID 19: the AI's reasons, why it's hard, and its verdict in each run.
+4. **The Governance Card (2 min).**
+   - The release strip and the header: this card is for release `cea11fb4` only.
+   - The decision requested: a public demo with synthetic data, until 15 November 2026.
+   - The six claims: four met, C5 partly (retention not yet set by Data Protection), C6 needs people.
+   - Open the full card, section 3: the governance agent re-scored all 75 verdicts itself, marked three claims "Cannot verify" because it can't see the tests or the live app, and listed the wording it disagreed with. It cannot change a fact or a status.
+5. **What would make us look again (1 min).** Live monitoring: 👎 rate and error rate over 7 days, with the thresholds. Say it out loud: a trigger asks people to re-review; it never switches the app off. Then explain that changing one line of the checker's instructions creates a new release: the strip turns to *Not reviewed* and sign-off closes until a new card is built.
+6. **Sign-off (30 s).** Scroll to the checklist: 0 of 5 for this release. The governance agent never approves; named people do, for this exact release.
 
 ## If something fails live
 
-- **Checker hangs or errors:** switch to the backup recording. The other two pages don't call the AI and still work.
-- **"Not logged in":** run `claude` in a terminal and log in, or stay on the recording.
+- **A check fails or hangs:** switch to the backup recording. The Test results and Governance pages make no API calls.
+- **"Too many wrong codes":** that connection typed the code wrong 5 times. Use the phone on mobile data, or wait 15 minutes.
+- **The strip says "Not reviewed":** the deployed code doesn't match the card. Don't present sign-off; explain that this is the control working.
 
 ## After the demo
 
-The demo adds lines to `app/logs/` (checks, feedback, sign-offs). Delete those files to reset.
+The demo adds lines to the app's logs on Render (checks, feedback, sign-offs). They are part of the audit trail; don't delete them without a retention decision from Data Protection.

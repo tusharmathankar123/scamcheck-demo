@@ -1,0 +1,13 @@
+{
+  "_about": "Checks run against the hosted app from outside, recorded by the build team.",
+  "host": "https://scamcheck-t0di.onrender.com",
+  "checks": [
+    {"id": "H1", "check": "Plain HTTP redirects to HTTPS; HSTS header set", "result": "pass", "date": "2026-10-07"},
+    {"id": "H2", "check": "Pages redirect to sign-in and data endpoints refuse requests without sign-in", "result": "pass", "date": "2026-10-07"},
+    {"id": "H3", "check": "Security headers present (content policy, no framing, nosniff, referrer, permissions)", "result": "pass", "date": "2026-10-07"},
+    {"id": "H4", "check": "Wrong-code lockout cannot be dodged with fake forwarded addresses", "result": "pass", "date": "2026-10-07",
+     "note": "Failed on the first test (Render passes visitor-supplied X-Forwarded-For through); fixed by using Cloudflare's CF-Connecting-IP and re-tested."},
+    {"id": "H5", "check": "Lockout is per person: home connection locked, phone on mobile data could still sign in", "result": "pass", "date": "2026-10-07"},
+    {"id": "H6", "check": "On a phone: sign-in, one check, remaining-checks count, feedback, install to home screen, offline page", "result": "pass", "date": "2026-10-07"}
+  ]
+}

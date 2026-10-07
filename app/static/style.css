@@ -454,3 +454,72 @@ details.group:not([open]) > .group-head::after { transform: rotate(-90deg); }
   background: transparent; color: var(--on-page); border: 1px solid rgba(255, 255, 255, .5); }
 .signout:hover { background: rgba(255, 255, 255, .15); filter: none; }
 .remaining { font-weight: 600; }
+
+/* --- Release status strip (Stage F) --- */
+.release-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 8px; padding: 8px 14px;
+  border-radius: 12px; font-size: .86rem; text-decoration: none; border: 1px solid transparent; }
+.release-strip .release-id { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .8rem; }
+.release-strip .release-state { font-weight: 700; }
+.release-strip .release-detail { opacity: .9; }
+.release-ok { background: var(--safe-soft); color: var(--safe); border-color: #b9e2c7; }
+.release-wait { background: var(--warn-soft); color: var(--warn); border-color: #f3d2b0; }
+.release-bad { background: var(--scam-soft); color: var(--scam); border-color: #f2c2c2; }
+.release-strip:hover { filter: brightness(.98); }
+.shell .shell-top + .banner + .release-strip, .shell .banner + .release-strip { margin-top: 8px; }
+
+/* --- Governance page, Stage F --- */
+.state-pill { display: inline-block; font-size: .8rem; font-weight: 700; padding: 5px 12px; border-radius: 999px; vertical-align: middle; }
+.state-pill.ok { background: var(--safe-soft); color: var(--safe); }
+.state-pill.wait { background: var(--warn-soft); color: var(--warn); }
+.state-pill.bad { background: var(--scam-soft); color: var(--scam); }
+.card-title .state-pill { margin-left: 8px; font-size: .75rem; }
+.source-tag { display: inline-block; font: 600 .7rem/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .04em;
+  text-transform: uppercase; padding: 5px 8px; border-radius: 6px; margin-bottom: 8px; }
+.source-tag.people { background: var(--safe-soft); color: var(--safe); }
+.source-tag.code { background: var(--teal-soft); color: var(--teal); }
+.source-tag.ai { background: var(--primary-soft); color: var(--primary); }
+#content > .card, main.wrap > .card + .card, main.wrap > #decision > .card { margin-top: 14px; }
+main.wrap > #decision > .card { margin-bottom: 0; }
+
+.decision-statement { font-size: 1.2rem; font-weight: 700; margin: 4px 0 12px; line-height: 1.35; }
+.facts-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0; font-size: .94rem; }
+.facts-list dt { font-weight: 600; color: var(--muted); }
+.facts-list dd { margin: 0; }
+
+.claims { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-top: 12px; }
+.claim { border: 1px solid var(--border); border-radius: 12px; padding: 14px; border-top: 4px solid var(--border); min-width: 0; }
+.claim-ok { border-top-color: var(--safe); }
+.claim-wait { border-top-color: var(--warn); }
+.claim-bad { border-top-color: var(--scam); }
+.claim-open { border-top-color: var(--unsure); }
+.claim-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.claim-id { font: 700 .8rem/1 ui-monospace, Menlo, Consolas, monospace; color: var(--muted); }
+.claim-status { font-size: .78rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.claim-status.ok { background: var(--safe-soft); color: var(--safe); }
+.claim-status.wait { background: var(--warn-soft); color: var(--warn); }
+.claim-status.bad { background: var(--scam-soft); color: var(--scam); }
+.claim-status.open { background: var(--unsure-soft); color: var(--unsure); }
+.claim-text { font-size: 1rem; margin: 8px 0 4px; line-height: 1.35; }
+.claim-meta { font-size: .8rem; color: var(--muted); margin: 0 0 6px; }
+.claim ul { margin: 0; padding-left: 18px; font-size: .86rem; }
+.claim li + li { margin-top: 3px; }
+
+.monitor-tiles { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin: 12px 0 8px; }
+.tile .value.value-small { font-size: 1.15rem; padding-top: 6px; }
+.trigger-list { margin: 8px 0 0; padding-left: 20px; color: var(--scam); font-weight: 600; }
+.no-triggers { margin: 8px 0 0; color: var(--safe); font-weight: 600; }
+
+details.full-card > summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+details.full-card > summary::-webkit-details-marker { display: none; }
+details.full-card > summary::after { content: "▾"; color: var(--muted); transition: transform .15s; }
+details.full-card:not([open]) > summary::after { transform: rotate(-90deg); }
+details.full-card[open] > summary { margin-bottom: 12px; }
+details.full-card .toc a { background: var(--surface); border-color: var(--border); color: var(--text); }
+details.full-card .doc h2:first-of-type { margin-top: 0; }
+@media (max-width: 560px) {
+  .facts-list { grid-template-columns: 1fr; gap: 2px; }
+  .facts-list dd { margin-bottom: 8px; }
+}
+/* Notes inside a white box that sits directly in the page stay grey (not the on-teal colour). */
+main.wrap > .card > .hint, main.wrap > .card > .meta, main.wrap > .card > .legend,
+main.wrap > .card .hint, main.wrap > .card .meta { color: var(--muted); }

@@ -1,0 +1,67 @@
+{
+  "_about": "Human-owned. People edit this file; code and the governance agent only read it. Fields left null are open decisions and show as such on the card.",
+  "decision": {
+    "statement": "Approve ScamCheck for a public demo using synthetic messages only",
+    "audience": "Competition judges and invited demo users",
+    "data": "Synthetic messages only. Every page tells users never to paste real or confidential data.",
+    "limits": "Access code required; 20 checks per device per day, 200 per day in total",
+    "valid_until": "2026-11-15",
+    "after_expiry": "Take the app offline, or re-review it as a new release",
+    "drafted_by": "Build team",
+    "owner": "Risk"
+  },
+  "deployment": {
+    "host": "Render",
+    "region": "Frankfurt (EU)",
+    "edge": "Cloudflare",
+    "backend": "api",
+    "model_provider": "Anthropic API",
+    "model_processing_location": "United States or global (location not pinned)"
+  },
+  "retention": {
+    "_owner": "Data Protection",
+    "app_logs": null,
+    "anthropic_processing": null
+  },
+  "triggers": {
+    "_about": "Live re-review triggers (built in F5). A trigger flips the card to 'Re-review needed'; it never switches the app off.",
+    "window_days": 7,
+    "thumbs_down_rate_over": 0.2,
+    "thumbs_down_min_answers": 10,
+    "error_rate_over": 0.05,
+    "error_min_checks": 20
+  },
+  "compliance_questions": [
+    {
+      "article": "Article 50 (transparency)",
+      "question": "Is telling users on every page that this is an AI demo enough, or is a separate notice needed?",
+      "evidence": "Demo banner and Checker page wording",
+      "answer": null
+    },
+    {
+      "article": "Article 6 and Annex III (high-risk)",
+      "question": "Does advice on whether a message is a scam fall outside the high-risk use cases, given it takes no action on accounts?",
+      "evidence": "Out-of-scope list; the app has no account access",
+      "answer": null
+    },
+    {
+      "article": "Article 5 (prohibited practices)",
+      "question": "Confirm none apply.",
+      "evidence": "Purpose and out-of-scope sections",
+      "answer": null
+    },
+    {
+      "article": "Article 4 (AI literacy)",
+      "question": "What training do demo staff need before presenting the tool?",
+      "evidence": "DEMO.md run-of-show",
+      "answer": null
+    }
+  ],
+  "roles": [
+    "Fraud",
+    "Risk",
+    "Compliance (with Legal input)",
+    "Data Protection",
+    "Technology"
+  ]
+}

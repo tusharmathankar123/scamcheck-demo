@@ -54,7 +54,9 @@ def load_key(path):
     if not path.exists():
         raise MetricsError(f"answer key not found: {path.name}")
     key = {}
-    for n, row in enumerate(csv.DictReader(path.open(encoding="utf-8", newline="")), start=2):
+    with path.open(encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    for n, row in enumerate(rows, start=2):
         try:
             mid = int(row["id"])
         except (KeyError, TypeError, ValueError):

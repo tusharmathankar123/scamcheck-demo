@@ -19,19 +19,36 @@
     <section class="card hero">
       <div class="row space">
         <h1>Governance Card</h1>
-        <span class="status-draft">Draft · for human review</span>
+        <span id="state-pill" class="state-pill wait">Loading…</span>
       </div>
-      <p class="lead">Drafted by the governance agent from the run log, the answer key and the metrics script. The agent never approves anything: named people sign off below. Message IDs link to the Test results page.</p>
+      <p class="lead">Built by code from the run log, settings and tests. The governance agent checks it and never approves anything. Named people sign off one exact release.</p>
+      <p class="meta" id="release-line"></p>
+      <div id="mismatch"></div>
     </section>
 
-    <div id="summary"></div>
-    <nav class="toc" id="toc" aria-label="Sections"></nav>
-    <article class="card doc" id="doc"><p><span class="spinner" aria-hidden="true"></span> Loading card…</p></article>
+    <div id="decision"></div>
 
-    <h2 id="signoff">Pre-rollout sign-off checklist</h2>
-    <p class="hint" style="margin-top:-4px">Each role confirms its checklist and records a name. This is a demo log entry, not a real approval. Nothing rolls out until every role has signed.</p>
-    <div class="card" style="margin-bottom:14px"><strong>Sign-offs recorded:</strong> <span id="signoff-count">–</span></div>
-    <div class="signoff-grid" id="signoffs"></div>
+    <section class="card">
+      <h2 class="card-title">Six claims, and the evidence for each</h2>
+      <p class="hint">Status comes from code, not from the AI. ⬜ means only people can settle it.</p>
+      <div class="claims" id="claims"><p><span class="spinner" aria-hidden="true"></span> Loading…</p></div>
+    </section>
+
+    <section class="card" id="monitor"></section>
+
+    <section class="card" id="signoff">
+      <h2 class="card-title">Sign-off for release <code id="signoff-release">…</code></h2>
+      <p class="hint">Each role confirms its checklist and records a name. Sign-offs count only for this release: any change to the instructions, model, scoring, test set, code or host starts again from zero. This is a demo log entry, not a real approval.</p>
+      <p><strong>Sign-offs recorded:</strong> <span id="signoff-count">–</span></p>
+      <div id="signoff-note"></div>
+      <div class="signoff-grid" id="signoffs"></div>
+    </section>
+
+    <details class="card full-card" id="full">
+      <summary><span><b>Full Governance Card</b> <span class="hint">· every section, with its source</span></span></summary>
+      <nav class="toc" id="toc" aria-label="Sections"></nav>
+      <article class="doc" id="doc"></article>
+    </details>
   </main>
 
   <script src="/common.js"></script>
@@ -105,66 +122,122 @@
     }
 
     // --- Page ---
-    function tile(label, value, sub, accent) {
-      return '<div class="tile accent-' + accent + '"><div class="label">' + label + '</div><div class="value">' + value + '</div><div class="sub">' + sub + "</div></div>";
+    var esc = SC.escape;
+    var STATUS = { pass: ["ok", "✅", "Met"], partial: ["wait", "⚠️", "Partly"], fail: ["bad", "❌", "Not met"], open: ["open", "⬜", "Needs people"] };
+    var STATE = {
+      reviewed: ["ok", "Reviewed: every role has signed off"],
+      awaiting: ["wait", "Awaiting sign-off"],
+      re_review: ["bad", "Re-review needed"],
+      not_reviewed: ["bad", "Not reviewed: no card for this release"],
+      expired: ["bad", "Approval ended"]
+    };
+
+    function longDate(iso) {
+      var d = new Date(iso + "T00:00:00Z");
+      return d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
     }
 
-    function renderSummary(m) {
-      if (!m) {
-        document.getElementById("summary").innerHTML = '<div class="error-box" style="margin-bottom:16px">No metrics found. Run <code>python3 compute_metrics.py</code> in <code>governance/</code>.</div>';
-        return;
+    function renderHeader(f, st) {
+      var meta = STATE[st.state] || STATE.not_reviewed;
+      var pill = document.getElementById("state-pill");
+      pill.className = "state-pill " + meta[0];
+      pill.textContent = meta[1];
+      document.getElementById("release-line").innerHTML = "Running release <code>" + esc(st.release_id) + "</code> · commit <code>" +
+        esc(st.commit) + "</code>" + (f ? " · card built " + esc(f.generated.replace("T", " ").replace("+00:00", " UTC")) : "");
+      if (st.state === "not_reviewed") {
+        document.getElementById("mismatch").innerHTML = '<div class="error-box">This app is running release <b>' + esc(st.release_id) +
+          "</b>, but the card below was built for <b>" + esc(st.card_release_id || "no release") +
+          "</b>. Build a card for the running release before anyone signs off.</div>";
       }
-      var o = m.overall;
-      document.getElementById("summary").innerHTML =
-        '<div class="tiles">' +
-        tile("Gate", '<span class="gate ' + SC.gateClass(m.gate) + '" style="font-size:1rem">' + SC.escape(m.gate) + "</span>",
-          m.gate_reasons.length ? m.gate_reasons.map(SC.escape).join(" · ") : "No thresholds breached", "primary") +
-        tile("Accuracy (exact)", SC.pct(o.exact, m.scored), o.exact + " of " + m.scored + " scored", "teal") +
-        tile("Missed scams", o.missed, '<a href="/results">See test results</a>', "scam") +
-        tile("False alarms", o.false_alarm, "Genuine messages flagged", "warn") +
-        "</div>" +
-        '<p class="meta" style="margin:-6px 0 18px">From <code>out/metrics.json</code> · run <code>' + SC.escape(m.run_id) + "</code> · " + SC.escape(m.model) + "</p>";
+    }
+
+    function renderDecision(f) {
+      var d = f.decision;
+      document.getElementById("decision").innerHTML = '<section class="card decision">' +
+        '<div class="source-tag people">People · decision.json · owner: ' + esc(d.owner) + "</div>" +
+        '<h2 class="card-title">Decision requested</h2>' +
+        '<p class="decision-statement">' + esc(d.statement) + "</p>" +
+        '<dl class="facts-list">' +
+        "<dt>Valid until</dt><dd><b>" + esc(longDate(d.valid_until)) + "</b> · then: " + esc(d.after_expiry) + "</dd>" +
+        "<dt>Audience</dt><dd>" + esc(d.audience) + "</dd>" +
+        "<dt>Data</dt><dd>" + esc(d.data) + "</dd>" +
+        "<dt>Limits</dt><dd>" + esc(d.limits) + "</dd></dl></section>";
+    }
+
+    function renderClaims(f) {
+      document.getElementById("claims").innerHTML = f.claims.map(function (c) {
+        var s = STATUS[c.status] || STATUS.open;
+        return '<article class="claim claim-' + s[0] + '">' +
+          '<div class="claim-head"><span class="claim-id">' + esc(c.id) + '</span><span class="claim-status ' + s[0] + '">' + s[1] + " " + s[2] + "</span></div>" +
+          '<h3 class="claim-text">' + esc(c.claim) + "</h3>" +
+          '<p class="claim-meta">Proven by ' + esc(c.proven_by) + " · Owner: " + esc(c.owner) + "</p>" +
+          "<ul>" + c.evidence.map(function (e) { return "<li>" + esc(e) + "</li>"; }).join("") + "</ul></article>";
+      }).join("");
+    }
+
+    function renderMonitor(st) {
+      var m = st.monitoring;
+      var meta = STATE[st.state] || STATE.not_reviewed;
+      var triggers = st.triggers.length
+        ? "<ul class=\"trigger-list\">" + st.triggers.map(function (t) { return "<li>" + esc(t.text) + "</li>"; }).join("") + "</ul>"
+        : '<p class="no-triggers">✓ No re-review triggers in the last ' + m.window_days + " days.</p>";
+      function rate(n, d) { return d ? Math.round(100 * n / d) + "%" : "–"; }
+      document.getElementById("monitor").innerHTML =
+        '<div class="source-tag code">Code · live from the app’s logs</div>' +
+        '<h2 class="card-title">Live monitoring <span class="state-pill ' + meta[0] + '">' + meta[1] + "</span></h2>" + triggers +
+        '<div class="tiles monitor-tiles">' +
+        '<div class="tile"><div class="label">Live checks, ' + m.window_days + ' days</div><div class="value">' + m.checks +
+          '</div><div class="sub">' + m.errors + " errors (" + rate(m.errors, m.checks) + ") · trigger above " + Math.round(m.error_rate_over * 100) +
+          "% once " + m.error_min_checks + "+ checks</div></div>" +
+        '<div class="tile"><div class="label">“Was this right?” answers</div><div class="value">' + m.answers +
+          '</div><div class="sub">' + m.thumbs_down + " 👎 (" + rate(m.thumbs_down, m.answers) + ") · trigger above " +
+          Math.round(m.thumbs_down_rate_over * 100) + "% once " + m.thumbs_down_min_answers + "+ answers</div></div>" +
+        '<div class="tile"><div class="label">Sign-offs</div><div class="value">' + st.signoffs + " of " + st.roles +
+          '</div><div class="sub">for release ' + esc(st.release_id) + "</div></div>" +
+        '<div class="tile"><div class="label">Approval ends</div><div class="value value-small">' + esc(longDate(st.valid_until)) +
+          '</div><div class="sub">' + (st.expired ? "Ended" : "Still valid") + "</div></div></div>" +
+        '<p class="hint">A trigger marks the card “Re-review needed”; it never switches the app off. A 👎 is an opinion, not proof the AI was wrong.</p>';
     }
 
     function renderCard(md) {
       var doc = document.getElementById("doc");
       if (!md) {
-        doc.innerHTML = '<div class="error-box">No Governance Card yet. Run the governance agent in <code>governance/</code>.</div>';
+        doc.innerHTML = '<div class="error-box">No Governance Card yet. Run <code>build_facts.py</code> and <code>build_card.py</code> in <code>governance/</code>.</div>';
         return;
       }
-      // The interactive checklist below replaces the card's static sign-off table.
-      md = md.replace(/\n## (?:\d+\.\s*)?Sign-off[\s\S]*$/i, "\n");
+      // The interactive sign-off section on this page replaces the card's static list.
+      md = md.replace(/\n## (?:\d+\.\s*)?Sign-off[\s\S]*$/i, "\n").replace(/^# .*\n/, "");
       var r = renderMarkdown(md);
       doc.innerHTML = r.html;
-      r.sections.push({ id: "signoff", text: "Sign-off" });
       document.getElementById("toc").innerHTML = r.sections.map(function (s) {
-        return '<a href="#' + s.id + '">' + SC.escape(s.text) + "</a>";
+        return '<a href="#' + s.id + '">' + esc(s.text) + "</a>";
       }).join("");
     }
 
-    var checklist = {}, signoffs = {};
+    var checklist = {}, signoffs = {}, canSign = false;
 
     function renderSignoffs() {
       var roles = Object.keys(checklist);
       var done = roles.filter(function (r) { return signoffs[r]; }).length;
       document.getElementById("signoff-count").innerHTML = done + " of " + roles.length +
-        (done === roles.length ? ' <span class="pill pass">All roles signed</span>' : ' <span class="pill false-alarm">Not ready for rollout</span>');
+        (done === roles.length ? ' <span class="pill pass">All roles signed</span>' : ' <span class="pill false-alarm">Not ready</span>');
 
       document.getElementById("signoffs").innerHTML = roles.map(function (role, ri) {
         var s = signoffs[role];
         var items = checklist[role].map(function (item, ii) {
           var id = "c" + ri + "-" + ii;
-          return '<li><input type="checkbox" id="' + id + '"' + (s ? " checked disabled" : "") + '><label for="' + id + '">' + SC.escape(item) + "</label></li>";
+          return '<li><input type="checkbox" id="' + id + '"' + (s ? " checked disabled" : (canSign ? "" : " disabled")) + '><label for="' + id + '">' + esc(item) + "</label></li>";
         }).join("");
         var footer = s
-          ? '<div class="signed-by">Signed by ' + SC.escape(s.name) + " · " + SC.escape(s.timestamp.replace("T", " ").replace("+00:00", " UTC")) + "</div>"
+          ? '<div class="signed-by">Signed by ' + esc(s.name) + " · " + esc(s.timestamp.replace("T", " ").replace("+00:00", " UTC")) + "</div>"
           : '<label class="hint" for="n' + ri + '" style="display:block;margin:0 0 4px">Name</label>' +
-            '<div class="row"><input type="text" id="n' + ri + '" maxlength="100" placeholder="Reviewer name" style="flex:1;min-width:140px">' +
+            '<div class="row"><input type="text" id="n' + ri + '" maxlength="100" placeholder="Reviewer name" style="flex:1;min-width:140px"' + (canSign ? "" : " disabled") + ">" +
             '<button type="button" data-role="' + ri + '" disabled>Sign off</button></div><div class="hint err" id="e' + ri + '"></div>';
-        return '<div class="role' + (s ? " done" : "") + '"><h3>' + SC.escape(role) +
+        return '<div class="role' + (s ? " done" : "") + '"><h3>' + esc(role) +
           '<span class="state ' + (s ? "signed" : "pending") + '">' + (s ? "Signed" : "Pending") + "</span></h3><ul>" + items + "</ul>" + footer + "</div>";
       }).join("");
 
+      if (!canSign) return;
       roles.forEach(function (role, ri) {
         if (signoffs[role]) return;
         var btn = document.querySelector('[data-role="' + ri + '"]');
@@ -183,13 +256,23 @@
     }
 
     SC.getJSON("/api/governance").then(function (d) {
-      renderSummary(d.metrics);
+      var st = d.status;
+      renderHeader(d.facts, st);
+      if (d.facts) { renderDecision(d.facts); renderClaims(d.facts); }
+      else document.getElementById("claims").innerHTML = '<div class="error-box">No facts yet. Run <code>build_facts.py</code> in <code>governance/</code>.</div>';
+      renderMonitor(st);
       renderCard(d.card);
+      document.getElementById("signoff-release").textContent = st.release_id;
+      canSign = st.state !== "not_reviewed";
+      if (!canSign) document.getElementById("signoff-note").innerHTML = '<div class="error-box">Sign-off is closed until a card exists for release ' + esc(st.release_id) + ".</div>";
       checklist = d.checklist; signoffs = d.signoffs || {};
       renderSignoffs();
-      if (location.hash) { var t = document.querySelector(location.hash); if (t) t.scrollIntoView(); }
-    }).catch(function () {
-      document.getElementById("doc").innerHTML = '<div class="error-box">' + SC.escape(SC.OFFLINE_MESSAGE) + "</div>";
+      if (location.hash) {
+        var t = document.querySelector(location.hash);
+        if (t) { if (document.getElementById("full").contains(t)) document.getElementById("full").open = true; t.scrollIntoView(); }
+      }
+    }).catch(function (e) {
+      document.getElementById("claims").innerHTML = '<div class="error-box">' + esc(e.message) + "</div>";
     });
   </script>
 </body>

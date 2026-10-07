@@ -218,6 +218,93 @@ class ServerTest(unittest.TestCase):
         res, body = self.request("POST", "/api/check", {"message": "2"}, cookie)
         self.assertEqual((res.status, body["limit"]), (429, "cooldown"))
 
+    # --- feedback, live status and sign-offs (Stage F) ---
+    def with_card(self, matches=True):
+        """Pretend a Governance Card exists for the running release (or for a different one)."""
+        real = server.card_release
+        live = server.CONFIG["release"]["release_id"]
+        server.card_release = lambda: live if matches else "00000000"
+        self.addCleanup(setattr, server, "card_release", real)
+
+    def seed(self, name, records):
+        for r in records:
+            server.CONFIG["store"].append(name, dict(r, timestamp=server.now()))
+
+    def test_one_vote_per_check_and_only_your_own(self):
+        a, b = self.sign_in(), self.sign_in()
+        _, made = self.request("POST", "/api/check", {"message": "1"}, a)
+        res, _ = self.request("POST", "/api/feedback", {"check_id": made["check_id"], "answer": "no"}, b)
+        self.assertEqual(res.status, 403)
+        res, _ = self.request("POST", "/api/feedback", {"check_id": made["check_id"], "answer": "no"}, a)
+        self.assertEqual(res.status, 200)
+        res, _ = self.request("POST", "/api/feedback", {"check_id": made["check_id"], "answer": "yes"}, a)
+        self.assertEqual(res.status, 409)
+
+    def test_status_needs_sign_in_and_flags_a_release_without_a_card(self):
+        res, _ = self.request("GET", "/api/status")
+        self.assertEqual(res.status, 401)
+        self.with_card(matches=False)
+        _, st = self.request("GET", "/api/status", cookie=self.sign_in())
+        self.assertEqual(st["state"], "not_reviewed")
+
+    def test_awaiting_sign_off_when_card_matches(self):
+        self.with_card()
+        st = server.live_status()
+        self.assertEqual((st["state"], st["signoffs"], st["roles"]), ("awaiting", 0, 5))
+
+    def test_thumbs_down_trigger_needs_enough_answers(self):
+        self.with_card()
+        self.seed("feedback", [{"answer": "no"}] * 3 + [{"answer": "yes"}] * 6)  # 9 answers: below the minimum
+        self.assertEqual(server.live_status()["triggers"], [])
+        self.seed("feedback", [{"answer": "yes"}])  # 10 answers, 30% thumbs down
+        st = server.live_status()
+        self.assertEqual((st["state"], [t["id"] for t in st["triggers"]]), ("re_review", ["thumbs_down"]))
+
+    def test_thumbs_down_at_the_limit_does_not_trigger(self):
+        self.with_card()
+        self.seed("feedback", [{"answer": "no"}] * 2 + [{"answer": "yes"}] * 8)  # exactly 20%
+        self.assertEqual(server.live_status()["state"], "awaiting")
+
+    def test_error_trigger(self):
+        self.with_card()
+        self.seed("checks", [{"error": None}] * 17 + [{"error": "API rate limit reached"}] * 2)  # 19 checks: too few
+        self.assertEqual(server.live_status()["triggers"], [])
+        self.seed("checks", [{"error": None}])  # 20 checks, 10% errors
+        self.assertEqual([t["id"] for t in server.live_status()["triggers"]], ["errors"])
+
+    def test_old_answers_fall_out_of_the_window(self):
+        self.with_card()
+        for _ in range(10):
+            server.CONFIG["store"].append("feedback", {"answer": "no", "timestamp": "2026-01-01T00:00:00+00:00"})
+        self.assertEqual(server.live_status()["triggers"], [])
+
+    def test_approval_expires_after_the_end_date(self):
+        self.with_card()
+        from datetime import datetime, timezone
+        self.assertEqual(server.live_status(at=datetime(2026, 11, 15, 23, 0, tzinfo=timezone.utc))["state"], "awaiting")
+        self.assertEqual(server.live_status(at=datetime(2026, 11, 16, 0, 1, tzinfo=timezone.utc))["state"], "expired")
+
+    def sign(self, cookie, role="Fraud"):
+        return self.request("POST", "/api/signoff", {"role": role, "name": "Test Reviewer",
+                                                     "items": server.CHECKLIST[role]}, cookie)
+
+    def test_sign_off_refused_without_a_card(self):
+        self.with_card(matches=False)
+        res, body = self.sign(self.sign_in())
+        self.assertEqual(res.status, 409)
+        self.assertIn("no Governance Card", body["error"])
+
+    def test_sign_off_is_bound_to_the_release_and_not_repeated(self):
+        self.with_card()
+        cookie = self.sign_in()
+        res, body = self.sign(cookie)
+        self.assertEqual((res.status, body["release_id"]), (200, server.CONFIG["release"]["release_id"]))
+        res, _ = self.sign(cookie)
+        self.assertEqual(res.status, 409)
+        self.seed("signoffs", [{"role": "Risk", "name": "Old", "items": [], "release_id": "00000000"}])
+        self.assertEqual(sorted(server.current_signoffs()), ["Fraud"])  # the old release's sign-off doesn't count
+        self.assertEqual(server.live_status()["signoffs"], 1)
+
     # --- headers and settings ---
     def test_security_headers(self):
         res, _ = self.request("GET", "/login")
