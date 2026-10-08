@@ -22,17 +22,42 @@
     </section>
 
     <div class="card">
-      <label class="field-label" for="message">Message</label>
-      <textarea id="message" maxlength="2000" placeholder="Paste a synthetic message here…"></textarea>
-      <div class="row space" style="margin-top:10px">
-        <div class="hint"><span id="count">0</span> / 2000 characters. Never paste real messages, names, numbers or account details.</div>
+      <div class="mode" role="group" aria-label="What are you checking?">
+        <button type="button" class="chip" id="mode-text" data-mode="text" aria-pressed="true">Text message</button>
+        <button type="button" class="chip" id="mode-email" data-mode="email" aria-pressed="false">Email</button>
       </div>
-      <div class="row" style="margin-top:8px">
+      <div class="email-fields" id="email-fields" hidden>
+        <div>
+          <label class="field-label" for="email-from">From <span class="optional">optional</span></label>
+          <input type="text" id="email-from" maxlength="300" autocomplete="off" placeholder="Name &lt;address@example.test&gt;">
+        </div>
+        <div>
+          <label class="field-label" for="email-reply-to">Reply-To <span class="optional">optional</span></label>
+          <input type="text" id="email-reply-to" maxlength="300" autocomplete="off" placeholder="Only if it shows one">
+        </div>
+        <div class="span">
+          <label class="field-label" for="email-subject">Subject <span class="optional">optional</span></label>
+          <input type="text" id="email-subject" maxlength="300" autocomplete="off">
+        </div>
+        <p class="hint span" style="margin:0">Copy the sender from the email’s header: the full address, not just the name. Attachments can’t be checked; if there is one, add a line such as “Attachment: invoice.zip” to the email text.</p>
+      </div>
+      <label class="field-label" for="message" id="message-label">Message</label>
+      <textarea id="message" maxlength="6000" placeholder="Paste a synthetic message here…"></textarea>
+      <div class="row space" style="margin-top:10px">
+        <div class="hint"><span id="count">0</span> / 6000 characters. Never paste real messages, names, numbers or account details.</div>
+      </div>
+      <div class="row" style="margin-top:8px" data-for="text">
         <span class="hint" style="margin:0">Try a synthetic example:</span>
         <button type="button" class="chip" data-sample="SwiftPost: Your parcel is on hold due to an unpaid €1.99 delivery fee. Pay within 12 hours or it will be returned: http://swiftpost-redelivery.example.test/pay">Parcel fee</button>
         <button type="button" class="chip" data-sample="Hi Sarah, following our call, please note our bank details have changed for this month's invoice (INV-2291). Updated IBAN is attached. Please confirm once paid. Regards, Mark">Invoice change</button>
         <button type="button" class="chip" data-sample="Running 10 mins late, can you grab us a table? Also bring that book I lent you!">Friend running late</button>
         <button type="button" class="chip" data-sample="Hi, this is your bank. Please call us back on the number on the back of your card about a recent transaction.">Bank callback</button>
+      </div>
+      <div class="row" style="margin-top:8px" data-for="email" hidden>
+        <span class="hint" style="margin:0">Try a synthetic example:</span>
+        <button type="button" class="chip" data-email-sample="ceo">Urgent CEO request</button>
+        <button type="button" class="chip" data-email-sample="invoice">Supplier invoice</button>
+        <button type="button" class="chip" data-email-sample="statement">Bank statement</button>
       </div>
       <div class="row" style="margin-top:16px">
         <button type="button" id="check">Check message</button>
@@ -66,14 +91,56 @@
       "Report it: to your bank, and to your national fraud reporting service."
     ];
 
-    function updateCount() { count.textContent = box.value.length; }
+    var mode = "text";
+    var fields = { from: document.getElementById("email-from"), reply_to: document.getElementById("email-reply-to"),
+                   subject: document.getElementById("email-subject") };
+    var EMAIL_SAMPLES = {
+      ceo: { from: "Siobhan Kelly (CEO) <s.kelly.office@freemail.example.test>", reply_to: "",
+             subject: "Confidential - payment needed today",
+             body: "Hi,\n\nI'm in back-to-back meetings with the board. I need you to process a payment of EUR 18,400 to a new supplier today for an acquisition we are finalising. It's confidential, so please don't discuss it with the team yet.\n\nReply here and I'll send the account details. I can't take calls right now.\n\nSiobhan" },
+      invoice: { from: "Mark Doyle <mark.doyle@examp1e-supplies.example.test>", reply_to: "",
+                 subject: "Updated remittance details - INV-2291",
+                 body: "Hi Sarah,\n\nFollowing our audit, our bank account has changed with effect from this month. Please use the details in the attached letter for invoice INV-2291 and all future payments.\n\nAttachment: Bank_details_letter.pdf\n\nKind regards,\nMark Doyle\nAccounts Receivable" },
+      statement: { from: "Example Bank <notifications@examplebank.example.test>", reply_to: "",
+                   subject: "Your October statement is ready",
+                   body: "Hello,\n\nYour October statement is now available. To view it, open the Example Bank app or type our web address into your browser yourself.\n\nWe will never ask for your PIN, password or one-time codes by email.\n\nExample Bank" }
+    };
+
+    function totalLength() {
+      if (mode !== "email") return box.value.length;
+      return Object.keys(fields).reduce(function (n, k) { return n + fields[k].value.length; }, box.value.length);
+    }
+    function updateCount() { count.textContent = totalLength(); }
     box.addEventListener("input", updateCount);
+    Object.keys(fields).forEach(function (k) { fields[k].addEventListener("input", updateCount); });
+
+    function setMode(m) {
+      mode = m;
+      document.querySelectorAll("[data-mode]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-mode") === m)); });
+      document.getElementById("email-fields").hidden = m !== "email";
+      document.querySelectorAll("[data-for]").forEach(function (el) { el.hidden = el.getAttribute("data-for") !== m; });
+      document.getElementById("message-label").textContent = m === "email" ? "Email text" : "Message";
+      box.placeholder = m === "email" ? "Paste the body of a synthetic email here…" : "Paste a synthetic message here…";
+      btn.textContent = m === "email" ? "Check email" : "Check message";
+      updateCount();
+    }
+    document.querySelectorAll("[data-mode]").forEach(function (b) {
+      b.addEventListener("click", function () { setMode(b.getAttribute("data-mode")); });
+    });
 
     document.querySelectorAll("[data-sample]").forEach(function (b) {
       b.addEventListener("click", function () { box.value = b.getAttribute("data-sample"); updateCount(); box.focus(); });
     });
+    document.querySelectorAll("[data-email-sample]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var s = EMAIL_SAMPLES[b.getAttribute("data-email-sample")];
+        fields.from.value = s.from; fields.reply_to.value = s.reply_to; fields.subject.value = s.subject;
+        box.value = s.body; updateCount(); box.focus();
+      });
+    });
     document.getElementById("clear").addEventListener("click", function () {
-      box.value = ""; updateCount(); out.innerHTML = ""; statusEl.textContent = ""; box.focus();
+      box.value = ""; Object.keys(fields).forEach(function (k) { fields[k].value = ""; });
+      updateCount(); out.innerHTML = ""; statusEl.textContent = ""; box.focus();
     });
 
     function list(items, tag) {
@@ -122,11 +189,14 @@
 
     btn.addEventListener("click", function () {
       var text = box.value.trim();
-      if (!text) { statusEl.textContent = "Paste a message first."; box.focus(); return; }
+      if (!text) { statusEl.textContent = mode === "email" ? "Paste the email text first." : "Paste a message first."; box.focus(); return; }
+      if (totalLength() > 6000) { statusEl.textContent = "That’s over 6000 characters. Remove signatures or earlier replies and try again."; return; }
+      var payload = { message: text, channel: mode };
+      if (mode === "email") Object.keys(fields).forEach(function (k) { payload[k] = fields[k].value.trim(); });
       btn.disabled = true;
       out.innerHTML = "";
       statusEl.innerHTML = '<span class="spinner" aria-hidden="true"></span> Checking… this takes about 5–10 seconds';
-      SC.postJSON("/api/check", { message: text })
+      SC.postJSON("/api/check", payload)
         .then(function (r) { statusEl.textContent = ""; render(r); showRemaining(r.remaining); })
         .catch(function (e) { statusEl.textContent = ""; out.innerHTML = '<div class="card result"><div class="error-box">' + SC.escape(e.message) + "</div></div>"; })
         .then(function () { btn.disabled = false; });

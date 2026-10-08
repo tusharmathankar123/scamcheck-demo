@@ -50,8 +50,10 @@ import release as release_mod  # noqa: E402
 import run_checks  # noqa: E402
 
 STATIC = APP / "static"
-MAX_MESSAGE_CHARS = 2000
-MAX_BODY_BYTES = 20000
+MAX_MESSAGE_CHARS = 6000          # whole message, including an email's sender and subject lines
+MAX_HEADER_CHARS = 300            # each email field (From, Reply-To, Subject)
+MAX_BODY_BYTES = 40000
+EMAIL_FIELDS = (("from", "From"), ("reply_to", "Reply-To"), ("subject", "Subject"))
 CHECKLIST = {
     "Fraud": [
         "Reviewed every missed scam and wrong-level result on the Test results page",
@@ -163,8 +165,35 @@ LIMIT_MESSAGES = {
 }
 
 
+def compose_message(body):
+    """The text the checker sees: for an email, its sender and subject lines, a blank line, then the body.
+
+    Same layout as the emails in the test set. Returns (channel, text) or raises ValueError with a user message.
+    """
+    text = str(body.get("message", "")).strip()
+    channel = body.get("channel", "text")
+    if channel not in ("text", "email"):
+        raise ValueError("Unknown message type.")
+    if channel == "text":
+        return "Text message", text
+    lines = []
+    for field, label in EMAIL_FIELDS:
+        # One line each, so a pasted field can't add fake header lines of its own.
+        value = " ".join(str(body.get(field, "")).split())
+        if len(value) > MAX_HEADER_CHARS:
+            raise ValueError("{} is too long (limit {} characters).".format(label, MAX_HEADER_CHARS))
+        if value:
+            lines.append("{}: {}".format(label, value))
+    if lines and text:
+        text = "\n".join(lines) + "\n\n" + text
+    return "Email", text
+
+
 def check(body, device):
-    message = str(body.get("message", "")).strip()
+    try:
+        channel, message = compose_message(body)
+    except ValueError as e:
+        return 400, {"error": str(e)}
     if not message:
         return 400, {"error": "Paste a message first."}
     if len(message) > MAX_MESSAGE_CHARS:
@@ -182,6 +211,7 @@ def check(body, device):
         "device": device,
         "message_sha256": hashlib.sha256(message.encode("utf-8")).hexdigest(),
         "message_length": len(message),
+        "channel": channel,
         "verdict": result["verdict"],
         "confidence": result["confidence"],
         "model": result["model"],
@@ -189,6 +219,7 @@ def check(body, device):
         "backend": result["backend"],
         "endpoint": result["endpoint"],
         "request_id": result["request_id"],
+        "usage": result.get("usage"),
         "prompt_version": run_checks.prompt_version(),
         "error": result["error"],
     }, doc_id=check_id)
@@ -306,7 +337,7 @@ def results():
     for r in sorted(rows, key=lambda r: r["message_id"]):
         mid, k = r["message_id"], key[r["message_id"]]
         outcome = "error" if r["verdict"] == "ERROR" else compute_metrics.classify(k["expected"], r["verdict"])
-        table.append({"id": mid, "category": k["category"], "message": r.get("message_text", ""),
+        table.append({"id": mid, "category": k["category"], "channel": k.get("channel"), "message": r.get("message_text", ""),
                       "expected": k["expected"], "verdict": r["verdict"], "confidence": r.get("confidence"),
                       "reasons": r.get("reasons", []), "outcome": outcome, "why_hard": why_hard.get(mid, ""),
                       "history": [v.get(mid) for _, v in history_runs]})

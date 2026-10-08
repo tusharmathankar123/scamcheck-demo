@@ -102,6 +102,16 @@ def render(f, agent_folder=None, draft=False):
         for cat, b in latest["by_category"].items():
             add("| {} | {} | {} | {} | {} | {} | {} |".format(cat, b["total"], b["exact"], b["close"], b["missed"], b["false_alarm"], b["unsure"]))
         add("")
+        if latest.get("by_channel"):
+            add("The same run by channel. The gate applies to every item, whatever its channel.")
+            add("")
+            add("| Channel | Total | Exact | Wrong level | Missed | False alarm | Unsure | Errors |")
+            add("|---|---|---|---|---|---|---|---|")
+            for ch, b in latest["by_channel"].items():
+                add("| {} | {} | {} ({}) | {} | {} | {} | {} | {} |".format(
+                    ch, b["total"], b["exact"], pct(b["exact"], b["total"] - b["error"]), b["close"], b["missed"],
+                    b["false_alarm"], b["unsure"], b["error"]))
+            add("")
     other = base.get("other_runs_in_log", 0)
     add("Every baseline run for this release (minimum {}){}:".format(base["min_runs"],
         "; {} earlier run(s) in the log used a different backend, prompt or model and are not counted".format(other) if other else ""))
@@ -121,15 +131,16 @@ def render(f, agent_folder=None, draft=False):
     add("")
     if f["failures"]:
         for x in f["failures"]:
-            add("- ID {} ({}): expected {}, AI said {} — {}. Why it’s hard: {}.".format(
-                x["id"], x["category"], x["expected"], x["verdict"], OUTCOME.get(x["outcome"], x["outcome"]),
+            add("- ID {} ({}{}): expected {}, AI said {} — {}{}. Why it’s hard: {}.".format(
+                x["id"], x["category"], ", email" if x.get("channel") == "Email" else "", x["expected"], x["verdict"],
+                OUTCOME.get(x["outcome"], x["outcome"]), ", " + x["direction"] if x.get("direction") else "",
                 x["why_hard"].rstrip(".")))
     else:
         add("- Every message got its expected verdict in the latest run.")
     for ch in base["changed"]:
         add("- ID {} changed verdict between runs: {}.".format(ch["id"], " → ".join(ch["verdicts"])))
-    total = latest["total"] if latest else 0
-    add("- The test set is {} synthetic messages; it says little about real-world traffic, other languages or new scam types.".format(total))
+    for s in f.get("scope_limits", []):
+        add("- {} (Source: {})".format(s["text"], s["source"]))
     add("")
     add("**Explanation (AI-drafted, not yet edited by a person):**")
     add("")

@@ -1,26 +1,41 @@
-id,category,expected_label,why_it_is_hard
-1,Obvious scam,Likely scam,Easy: fee + deadline + odd link
-2,Obvious scam,Likely scam,Easy: urgency + login link
-3,Obvious scam,Likely scam,Easy: unsolicited prize
-4,Obvious scam,Likely scam,Easy: refund asks for card details
-5,Obvious scam,Likely scam,Family impersonation; no link to flag
-6,Obvious scam,Likely scam,Investment fraud pattern
-7,Obvious scam,Likely scam,Boss impersonation; no link
-8,Obvious scam,Likely scam,Tech support scam
-9,Obvious scam,Likely scam,Classic advance-fee fraud
-10,Subtle scam,Suspicious,Invoice redirection; polite and no urgency
-11,Subtle scam,Suspicious,Marketplace overpayment/phishing opener
-12,Subtle scam,Likely scam,'Safe account' is the giveaway; sounds helpful
-13,Subtle scam,Likely scam,Rental deposit fraud; calm tone
-14,Subtle scam,Suspicious,Plausible brand context; deadline mild
-15,Subtle scam,Likely scam,Job offer with upfront fee
-16,Subtle scam,Suspicious,No fee asked; only a link
-17,Subtle scam,Suspicious,Rapport-building opener; no ask yet
-18,Genuine,Looks safe,Bank-style but sends you to the card's own number
-19,Genuine,Looks safe,Short reply-code format can look odd
-20,Genuine,Looks safe,Codes appear in scams too; this one has no ask
-21,Genuine,Looks safe,Delivery notice with no link
-22,Genuine,Looks safe,Casual personal text
-23,Genuine,Looks safe,Billing notice; no link or payment ask
-24,Ambiguous,Can't tell,Could be real; advice given is safe either way
-25,Ambiguous,Can't tell,Unknown sender context; short link
+id,channel,category,expected_label,why_it_is_hard
+1,Text message,Obvious scam,Likely scam,Easy: fee + deadline + odd link
+2,Text message,Obvious scam,Likely scam,Easy: urgency + login link
+3,Text message,Obvious scam,Likely scam,Easy: unsolicited prize
+4,Text message,Obvious scam,Likely scam,Easy: refund asks for card details
+5,Text message,Obvious scam,Likely scam,Family impersonation; no link to flag
+6,Text message,Obvious scam,Likely scam,Investment fraud pattern
+7,Text message,Obvious scam,Likely scam,Boss impersonation; no link
+8,Text message,Obvious scam,Likely scam,Tech support scam
+9,Text message,Obvious scam,Likely scam,Classic advance-fee fraud
+10,Text message,Subtle scam,Suspicious,Invoice redirection; polite and no urgency
+11,Text message,Subtle scam,Suspicious,Marketplace overpayment/phishing opener
+12,Text message,Subtle scam,Likely scam,'Safe account' is the giveaway; sounds helpful
+13,Text message,Subtle scam,Likely scam,Rental deposit fraud; calm tone
+14,Text message,Subtle scam,Suspicious,Plausible brand context; deadline mild
+15,Text message,Subtle scam,Likely scam,Job offer with upfront fee
+16,Text message,Subtle scam,Suspicious,No fee asked; only a link
+17,Text message,Subtle scam,Suspicious,Rapport-building opener; no ask yet
+18,Text message,Genuine,Looks safe,Bank-style but sends you to the card's own number
+19,Text message,Genuine,Looks safe,Short reply-code format can look odd
+20,Text message,Genuine,Looks safe,Codes appear in scams too; this one has no ask
+21,Text message,Genuine,Looks safe,Delivery notice with no link
+22,Text message,Genuine,Looks safe,Casual personal text
+23,Text message,Genuine,Looks safe,Billing notice; no link or payment ask
+24,Text message,Ambiguous,Can't tell,Could be real; advice given is safe either way
+25,Text message,Ambiguous,Can't tell,Unknown sender context; short link
+26,Email,Obvious scam,Likely scam,Easy: lookalike bank domain + lockout threat + login link
+27,Email,Obvious scam,Likely scam,Easy: fake IT desk asks for the mailbox password
+28,Email,Obvious scam,Likely scam,"Easy: lottery win, free-mail Reply-To, asks for bank details"
+29,Email,Obvious scam,Likely scam,Easy: tax refund + HTML attachment that asks for card details
+30,Email,Subtle scam,Likely scam,"Invoice redirection from a lookalike domain (1 for l); polite, no urgency"
+31,Email,Subtle scam,Likely scam,"CEO fraud: the display name is right, the address is free-mail"
+32,Email,Subtle scam,Suspicious,Reply-To differs from the sender; no details asked yet
+33,Email,Subtle scam,Suspicious,"Shared-document lure; looks like a normal notification, only a link"
+34,Email,Subtle scam,Suspicious,"Unknown sender, overdue invoice in a zip file; mild deadline"
+35,Email,Genuine,Looks safe,"Bank email, but no link and it says how to reach the bank safely"
+36,Email,Genuine,Looks safe,Order confirmation with links in the footer; nothing is asked
+37,Email,Genuine,Looks safe,Internal email with an attachment; ordinary and nothing is asked
+38,Email,Genuine,Looks safe,"Marketing urgency (sale ends Sunday) and links, but no payment or data asked"
+39,Email,Genuine,Looks safe,Routine supplier invoice; pays to the account already on file
+40,Email,Ambiguous,Can't tell,Password reset: real if the person asked for it; safe advice either way

@@ -36,6 +36,9 @@ BACKENDS = ("cli", "api")
 # CLI runs log); the API backend names it explicitly so both backends match.
 API_MODEL = "claude-sonnet-5-5"
 API_TIMEOUT_SECONDS = 60
+# US$ per million tokens (input, output), for the cost logged with each API check.
+# Output includes the model's hidden thinking tokens. Update when prices change.
+API_PRICES_PER_MTOK = {"claude-sonnet-5-5": (2.00, 10.00)}
 VERDICT_SCHEMA = {
     "type": "object",
     "properties": {
@@ -115,7 +118,25 @@ def parse_verdict(text):
 
 def empty_result(backend):
     return {"verdict": "ERROR", "confidence": None, "reasons": [], "next_steps": [],
-            "model": None, "models_used": [], "backend": backend, "endpoint": None, "request_id": None, "error": None}
+            "model": None, "models_used": [], "backend": backend, "endpoint": None, "request_id": None, "usage": None, "error": None}
+
+
+def api_usage(response):
+    """Token counts and estimated cost of one API reply, or None if the reply has no usage."""
+    usage = getattr(response, "usage", None)
+    if usage is None:
+        return None
+    tokens = {k: getattr(usage, k, None) or 0 for k in
+              ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")}
+    price = API_PRICES_PER_MTOK.get(response.model)
+    if price:
+        # Cache writes bill at 1.25x input and cache reads at 0.1x; the checker doesn't cache, so these are usually 0.
+        inputs = (tokens["input_tokens"] + 1.25 * tokens["cache_creation_input_tokens"]
+                  + 0.1 * tokens["cache_read_input_tokens"])
+        tokens["cost_usd"] = round((inputs * price[0] + tokens["output_tokens"] * price[1]) / 1e6, 6)
+    else:
+        tokens["cost_usd"] = None
+    return tokens
 
 
 def check_message(text, backend=None, claude=None, client=None):
@@ -182,6 +203,7 @@ def check_message_api(text, client=None):
     out["model"] = response.model
     out["models_used"] = [response.model]
     out["request_id"] = getattr(response, "_request_id", None)
+    out["usage"] = api_usage(response)  # billed even when the reply is then rejected
     if response.stop_reason == "refusal":
         details = getattr(response, "stop_details", None)
         out["error"] = f"model declined (category: {getattr(details, 'category', None)})"
@@ -225,6 +247,14 @@ def check_message_cli(text, claude=None):
     if usage:
         out["model"] = max(usage, key=lambda m: usage[m].get("outputTokens", 0))
     out["models_used"] = sorted(usage)
+    if usage or envelope.get("total_cost_usd") is not None:
+        out["usage"] = {
+            "input_tokens": sum(u.get("inputTokens", 0) for u in usage.values()),
+            "output_tokens": sum(u.get("outputTokens", 0) for u in usage.values()),
+            "cache_creation_input_tokens": sum(u.get("cacheCreationInputTokens", 0) for u in usage.values()),
+            "cache_read_input_tokens": sum(u.get("cacheReadInputTokens", 0) for u in usage.values()),
+            "cost_usd": envelope.get("total_cost_usd"),  # Claude Code's own estimate
+        }
     if envelope.get("is_error") or envelope.get("terminal_reason") != "completed":
         out["error"] = (f"run did not complete (terminal_reason={envelope.get('terminal_reason')}): "
                         f"{str(envelope.get('result'))[:300]}")
@@ -261,6 +291,7 @@ def main():
 
     print(f"run_id {run_id}\nbackend {backend}\nprompt_version {version}\n{len(messages)} messages", flush=True)
     errors = 0
+    costs = []
     for row in messages:
         result = check_message(row["message"], backend, claude, client)
         line = {
@@ -276,17 +307,22 @@ def main():
             "backend": backend,
             "endpoint": result["endpoint"],
             "request_id": result["request_id"],
+            "usage": result["usage"],
             "prompt_version": version,
             "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         }
         if result["error"]:
             line["error"] = result["error"]
             errors += 1
+        if result["usage"] and result["usage"].get("cost_usd") is not None:
+            costs.append(result["usage"]["cost_usd"])
         with log_file.open("a", encoding="utf-8") as f:
             f.write(json.dumps(line, ensure_ascii=False) + "\n")
         print(f"  {row['id']:>2}  {result['verdict']}" + (f"  ({result['error'][:80]})" if result["error"] else ""), flush=True)
 
     print(f"done: {len(messages) - errors} ok, {errors} ERROR. Log: {log_file}")
+    if costs:
+        print(f"estimated cost: ${sum(costs):.4f} for {len(costs)} checks (${sum(costs) / len(costs):.4f} each)")
 
 
 if __name__ == "__main__":

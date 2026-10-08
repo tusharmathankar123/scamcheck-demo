@@ -105,6 +105,25 @@ class FactsTest(unittest.TestCase):
         _, s = self.facts()
         self.assertEqual(s["C2"], "partial")
 
+    def test_failures_say_which_way_they_lean(self):
+        self.write_runs(3, changes={10: "Likely scam", 40: "Looks safe"})
+        f, _ = self.facts()
+        lean = {x["id"]: (x["channel"], x["direction"]) for x in f["failures"]}
+        self.assertEqual(lean, {10: ("Text message", "more cautious"), 40: ("Email", "less cautious")})
+        card = build_card.render(f)
+        self.assertIn("wrong level, more cautious", card)
+        self.assertIn("ID 40 (Ambiguous, email)", card)
+
+    def test_limitations_on_the_card_come_from_the_facts(self):
+        self.write_runs(3)
+        f, _ = self.facts()
+        self.assertEqual([s["source"] for s in f["scope_limits"]],
+                         ["answer_key.csv", "app/server.py, compose_message"])
+        self.assertIn("40 synthetic items (25 text messages, 15 emails)", f["scope_limits"][0]["text"])
+        card = build_card.render(f)
+        for s in f["scope_limits"]:
+            self.assertIn(s["text"], card)
+
     def test_missing_request_id_breaks_traceability(self):
         self.write_runs(3, drop="request_id")
         _, s = self.facts()

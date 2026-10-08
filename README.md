@@ -32,7 +32,7 @@ installing over HTTPS, so this works once it is hosted. App icons are drawn by `
 python3 run_checks.py                                  # Claude Code CLI backend
 .venv/bin/python run_checks.py --backend api           # Anthropic API backend (the live one)
 ```
-Runs all 25 messages through the checker and appends a new run to `governance/inbox/runs.jsonl` (about 3 minutes).
+Runs all 40 test items (25 text messages, 15 emails) through the checker and appends a new run to `governance/inbox/runs.jsonl` (about 5 minutes).
 
 ## The Governance Card
 
@@ -78,7 +78,7 @@ cd governance && ../.venv/bin/python -m unittest test_build_card -v   # release 
 
 | Path | What it is |
 |---|---|
-| `checker/` | Checker agent (`tools: []`) and the 25 messages without labels |
+| `checker/` | Checker agent (`tools: []`) and the 40 test items (texts and emails) without labels |
 | `governance/` | Answer key, thresholds, metrics script, run log, evidence, governance agent |
 | `governance/decision.json` | The human-owned decision: scope, end date, retention, questions for Compliance, triggers |
 | `governance/release.py`, `build_facts.py`, `build_card.py`, `refresh_card.py` | Release ID, facts, card, and the ordered rebuild |
