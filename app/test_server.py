@@ -17,7 +17,11 @@ import server  # noqa: E402
 CODE = "test-code-123"
 
 
+CHECKED = []  # messages the fake checker was given, newest last
+
+
 def fake_check(message, backend=None, **_):
+    CHECKED.append(message)
     return {"verdict": "Suspicious", "confidence": "medium", "reasons": ["a", "b", "c"], "next_steps": ["x"],
             "model": "fake-model", "models_used": ["fake-model"], "backend": "fake", "endpoint": None,
             "request_id": None, "error": None}
@@ -181,6 +185,45 @@ class ServerTest(unittest.TestCase):
     def test_sign_out_clears_cookie(self):
         res, _ = self.request("POST", "/api/logout", {})
         self.assertIn("Max-Age=0", res.getheader("Set-Cookie"))
+
+    # --- emails ---
+    def test_email_fields_go_before_the_body(self):
+        channel, text = server.compose_message({"channel": "email", "message": "Please pay today.",
+                                                "from": "Boss <boss@freemail.test>", "reply_to": "",
+                                                "subject": "Urgent"})
+        self.assertEqual(channel, "Email")
+        self.assertEqual(text, "From: Boss <boss@freemail.test>\nSubject: Urgent\n\nPlease pay today.")
+
+    def test_email_field_cannot_add_header_lines(self):
+        _, text = server.compose_message({"channel": "email", "message": "Hi",
+                                          "from": "a@b.test\nReply-To: x@y.test"})
+        self.assertEqual(text, "From: a@b.test Reply-To: x@y.test\n\nHi")
+
+    def test_text_message_ignores_email_fields(self):
+        self.assertEqual(server.compose_message({"message": " Hi ", "from": "a@b.test"}), ("Text message", "Hi"))
+
+    def test_email_check_is_logged_with_channel_not_text(self):
+        cookie = self.sign_in()
+        res, _ = self.request("POST", "/api/check", {"channel": "email", "message": "Secret body",
+                                                     "from": "x@y.test", "subject": "Hello"}, cookie)
+        self.assertEqual(res.status, 200)
+        self.assertEqual(CHECKED[-1], "From: x@y.test\nSubject: Hello\n\nSecret body")
+        record = json.loads((Path(self.tmp.name) / "checks.jsonl").read_text().splitlines()[-1])
+        self.assertEqual(record["channel"], "Email")
+        self.assertNotIn("Secret body", json.dumps(record))
+        self.assertNotIn("x@y.test", json.dumps(record))
+
+    def test_bad_email_input_is_refused_before_the_checker(self):
+        cookie = self.sign_in()
+        for body, error in (({"channel": "fax", "message": "hi"}, "Unknown message type."),
+                            ({"channel": "email", "message": "hi", "subject": "s" * 301}, "Subject is too long"),
+                            ({"channel": "email", "message": "", "from": "a@b.test"}, "Paste a message first."),
+                            ({"message": "x" * 6001}, "Message is too long (limit 6000")):
+            with self.subTest(error=error):
+                res, out = self.request("POST", "/api/check", body, cookie)
+                self.assertEqual(res.status, 400)
+                self.assertIn(error, out["error"])
+        self.assertFalse((Path(self.tmp.name) / "checks.jsonl").exists())
 
     # --- usage limits ---
     def test_device_limit(self):

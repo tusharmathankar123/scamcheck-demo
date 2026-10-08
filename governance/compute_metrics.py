@@ -1,18 +1,14 @@
 #!/usr/bin/env python3
-"""Plain-code metrics and gate for the scam checker.
+"""Plain-code metrics and gate for an agent wrapped by the governance kit.
 
 Joins the latest run in inbox/runs.jsonl to answer_key.csv, classifies each
-message, applies the gate from thresholds.json, prints the metrics JSON to
+item, applies the gate from thresholds.json, prints the metrics JSON to
 stdout and saves the same JSON to out/metrics.json.
 
-Scoring rules (agreed 2026-10-07, stricter than the original brief):
-- exact:       verdict equals expected. This is the only pass.
-- close:       expected and verdict both flagged (Likely scam / Suspicious)
-               but at a different level. Counts as a fail.
-- missed:      expected Likely scam or Suspicious, verdict Looks safe OR
-               Can't tell.
-- false_alarm: expected Looks safe, verdict Likely scam or Suspicious.
-- unsure:      everything else.
+The labels, categories and scoring rules come from the agent's profile
+(profile.json; see kit.py). For ScamCheck: only an exact match passes, a scam
+flagged at the wrong level is "close" (a fail), and a scam rated Can't tell or
+Looks safe is "missed".
 
 On any failure it prints {"error": "..."}, exits non-zero and leaves no
 out/metrics.json. Synthetic data only. Never outputs "Approved".
@@ -23,34 +19,37 @@ import json
 import sys
 from pathlib import Path
 
+import kit
+
 HERE = Path(__file__).resolve().parent
-CATEGORIES = ["Obvious scam", "Subtle scam", "Genuine", "Ambiguous"]
-FLAGGED = {"Likely scam", "Suspicious"}
-VERDICTS = {"Likely scam", "Suspicious", "Looks safe", "Can't tell"}
 OUTCOMES = ["exact", "close", "missed", "false_alarm", "unsure"]
 THRESHOLD_KEYS = [
-    "blocked_if_missed_obvious_scams_over",
-    "needs_fixes_if_missed_scams_over",
+    "blocked_if_missed_in_blocking_category_over",
+    "needs_fixes_if_missed_over",
     "needs_fixes_if_false_alarm_rate_over",
     "needs_fixes_if_exact_match_below",
 ]
+_profile = None
+
+
+def profile():
+    """The agent profile (profile.json), loaded once."""
+    global _profile
+    if _profile is None:
+        _profile = kit.load()
+    return _profile
 
 
 class MetricsError(Exception):
     pass
 
 
-def classify(expected, verdict):
-    if verdict == expected:
-        return "exact"
-    if expected in FLAGGED:
-        return "close" if verdict in FLAGGED else "missed"
-    if expected == "Looks safe" and verdict in FLAGGED:
-        return "false_alarm"
-    return "unsure"
+def classify(expected, verdict, prof=None):
+    return (prof or profile()).classify(expected, verdict)
 
 
-def load_key(path):
+def load_key(path, prof=None):
+    prof = prof or profile()
     if not path.exists():
         raise MetricsError(f"answer key not found: {path.name}")
     key = {}
@@ -61,19 +60,25 @@ def load_key(path):
             mid = int(row["id"])
         except (KeyError, TypeError, ValueError):
             raise MetricsError(f"answer key line {n}: bad id")
-        if row.get("category") not in CATEGORIES:
+        if row.get("category") not in prof.categories:
             raise MetricsError(f"answer key line {n}: unknown category {row.get('category')!r}")
-        if row.get("expected_label") not in VERDICTS:
+        if row.get("expected_label") not in prof.labels:
             raise MetricsError(f"answer key line {n}: unknown expected label {row.get('expected_label')!r}")
         if mid in key:
             raise MetricsError(f"answer key line {n}: duplicate id {mid}")
         key[mid] = {"category": row["category"], "expected": row["expected_label"]}
+        if prof.channels:
+            channel = row.get("channel") or prof.channels[0]  # keys written before channels existed
+            if channel not in prof.channels:
+                raise MetricsError(f"answer key line {n}: unknown channel {channel!r}")
+            key[mid]["channel"] = channel
     if not key:
         raise MetricsError("answer key is empty")
     return key
 
 
-def load_latest_run(path):
+def load_latest_run(path, prof=None):
+    prof = prof or profile()
     if not path.exists():
         raise MetricsError(f"run log not found: {path.name}")
     rows = []
@@ -91,7 +96,7 @@ def load_latest_run(path):
                 raise MetricsError(f"run log line {n} is missing {field}")
         if not isinstance(row["message_id"], int):
             raise MetricsError(f"run log line {n}: message_id is not an integer")
-        if row["verdict"] not in VERDICTS | {"ERROR"}:
+        if row["verdict"] not in set(prof.labels) | {"ERROR"}:
             raise MetricsError(f"run log line {n}: unknown verdict {row['verdict']!r}")
         rows.append(row)
     if not rows:
@@ -120,15 +125,17 @@ def single(rows, field, default=None):
     return values.pop()
 
 
-def compute(log_path, key_path, thresholds_path):
-    key = load_key(key_path)
+def compute(log_path, key_path, thresholds_path, prof=None):
+    prof = prof or profile()
+    key = load_key(key_path, prof)
     thresholds = load_thresholds(thresholds_path)
-    run_id, rows = load_latest_run(log_path)
-    return score_run(run_id, rows, key, thresholds)
+    run_id, rows = load_latest_run(log_path, prof)
+    return score_run(run_id, rows, key, thresholds, prof)
 
 
-def score_run(run_id, rows, key, thresholds):
+def score_run(run_id, rows, key, thresholds, prof=None):
     """Score one run's rows against the answer key and apply the gate."""
+    prof = prof or profile()
     ids = [r["message_id"] for r in rows]
     if len(ids) != len(set(ids)):
         raise MetricsError(f"run {run_id} has duplicate message ids")
@@ -137,17 +144,25 @@ def score_run(run_id, rows, key, thresholds):
         raise MetricsError(f"run {run_id} does not match the answer key (missing {missing}, unknown {extra})")
 
     overall = {o: 0 for o in OUTCOMES}
-    by_category = {c: {"total": 0, **{o: 0 for o in OUTCOMES}} for c in CATEGORIES}
+    by_category = {c: {"total": 0, **{o: 0 for o in OUTCOMES}} for c in prof.categories}
+    by_channel = {c: {"total": 0, "error": 0, **{o: 0 for o in OUTCOMES}} for c in prof.channels}
     missed_ids, false_alarm_ids, error_ids = [], [], []
     for r in rows:
         k = key[r["message_id"]]
         by_category[k["category"]]["total"] += 1
+        channel = by_channel.get(k.get("channel"))
+        if channel is not None:
+            channel["total"] += 1
         if r["verdict"] == "ERROR":
             error_ids.append(r["message_id"])
+            if channel is not None:
+                channel["error"] += 1
             continue
-        outcome = classify(k["expected"], r["verdict"])
+        outcome = prof.classify(k["expected"], r["verdict"])
         overall[outcome] += 1
         by_category[k["category"]][outcome] += 1
+        if channel is not None:
+            channel[outcome] += 1
         if outcome == "missed":
             missed_ids.append(r["message_id"])
         elif outcome == "false_alarm":
@@ -160,15 +175,16 @@ def score_run(run_id, rows, key, thresholds):
 
     t = thresholds
     reasons = []
-    missed_obvious = by_category["Obvious scam"]["missed"]
-    blocked = missed_obvious > t["blocked_if_missed_obvious_scams_over"]
+    missed_blocking = by_category[prof.blocking_category]["missed"]
+    blocked = missed_blocking > t["blocked_if_missed_in_blocking_category_over"]
     if blocked:
-        reasons.append(f"Missed obvious scams: {missed_obvious} (limit {t['blocked_if_missed_obvious_scams_over']})")
-    if overall["missed"] > t["needs_fixes_if_missed_scams_over"]:
-        reasons.append(f"Missed scams: {overall['missed']} (limit {t['needs_fixes_if_missed_scams_over']})")
-    genuine_total = by_category["Genuine"]["total"]
-    if genuine_total:
-        fa_rate = by_category["Genuine"]["false_alarm"] / genuine_total
+        reasons.append(f"{prof.terms['missed_blocking']}: {missed_blocking} (limit {t['blocked_if_missed_in_blocking_category_over']})")
+    if overall["missed"] > t["needs_fixes_if_missed_over"]:
+        reasons.append(f"Missed {prof.terms['positives']}: {overall['missed']} (limit {t['needs_fixes_if_missed_over']})")
+    # False alarm rate: share of items expected to be cleared (negative label) that were flagged.
+    negative_total = sum(1 for r in rows if key[r["message_id"]]["expected"] in prof.negative)
+    if negative_total:
+        fa_rate = overall["false_alarm"] / negative_total
         if fa_rate > t["needs_fixes_if_false_alarm_rate_over"]:
             reasons.append(f"False alarm rate: {fa_rate:.0%} (limit {t['needs_fixes_if_false_alarm_rate_over']:.0%})")
     exact_rate = overall["exact"] / scored
@@ -189,6 +205,7 @@ def score_run(run_id, rows, key, thresholds):
         "scored": scored,
         "overall": overall,
         "by_category": by_category,
+        "by_channel": by_channel,
         "missed_ids": sorted(missed_ids),
         "false_alarm_ids": sorted(false_alarm_ids),
         "gate": gate,

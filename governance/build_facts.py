@@ -117,8 +117,13 @@ def build(root=ROOT, run_tests=run_suites, log_path=None):
         exp = key[r["message_id"]]["expected"]
         outcome = "error" if r["verdict"] == "ERROR" else cm.classify(exp, r["verdict"])
         if outcome != "exact":
-            failures.append({"id": r["message_id"], "category": key[r["message_id"]]["category"], "expected": exp,
-                             "verdict": r["verdict"], "outcome": outcome, "why_hard": why_hard.get(r["message_id"], "")})
+            direction = None
+            if r["verdict"] in CAUTION and r["verdict"] != exp:
+                direction = "more cautious" if CAUTION[r["verdict"]] > CAUTION[exp] else "less cautious"
+            failures.append({"id": r["message_id"], "category": key[r["message_id"]]["category"],
+                             "channel": key[r["message_id"]].get("channel"), "expected": exp,
+                             "verdict": r["verdict"], "outcome": outcome, "direction": direction,
+                             "why_hard": why_hard.get(r["message_id"], "")})
     less_cautious = sum(1 for _, rows, _ in scored for r in rows
                         if r["verdict"] in CAUTION and CAUTION[r["verdict"]] < CAUTION[key[r["message_id"]]["expected"]])
     by_id = {}
@@ -178,6 +183,21 @@ def build(root=ROOT, run_tests=run_suites, log_path=None):
                         "open", "people", "All five roles",
                         ["Sign-offs count only for release {}; they are recorded in the live app".format(release["release_id"])]))
 
+    # What the test set and the checker's input can't show, worked out from the answer key and the server code.
+    channels = OrderedDict()
+    for k in key.values():
+        channels[k.get("channel", "item")] = channels.get(k.get("channel", "item"), 0) + 1
+    scope_limits = [{
+        "text": "The test set is {} synthetic items ({}); it says little about real-world traffic, other languages "
+                "or new scam types.".format(len(key), ", ".join("{} {}{}".format(n, c.lower(), "" if n == 1 else "s") for c, n in channels.items())),
+        "source": "answer_key.csv"}]
+    if "Email" in channels:
+        scope_limits.append({
+            "text": "Emails are checked from pasted text only: the server passes on the From, Reply-To and Subject the "
+                    "person typed, plus the email text. The checker can't see sender authentication (SPF, DKIM, DMARC), "
+                    "where links really lead, or what an attachment contains, and pasted sender lines can be faked.",
+            "source": "app/server.py, compose_message"})
+
     data_flow = [
         {"where": "Your phone or browser", "what": "The app's pages for offline use. No messages, verdicts or results.",
          "retention": "Until the app or browser data is cleared", "source": "code (service worker never caches /api/)"},
@@ -202,6 +222,7 @@ def build(root=ROOT, run_tests=run_suites, log_path=None):
                      "other_runs_in_log": len({json.loads(l)["run_id"] for l in (log_path or HERE / "inbox" / "runs.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()}) - len(runs) - len(skipped),
                      "latest": latest, "thresholds": thresholds},
         "failures": failures,
+        "scope_limits": scope_limits,
         "independence_tests": independence,
         "hosted_checks": hosted,
         "test_suites": suites,

@@ -16,6 +16,8 @@ GOOD = {"verdict": "Suspicious", "confidence": "medium", "reasons": ["a", "b", "
 
 def response(text=json.dumps(GOOD), stop_reason="end_turn", category=None):
     return SimpleNamespace(
+        usage=SimpleNamespace(input_tokens=800, output_tokens=1200, cache_creation_input_tokens=None,
+                              cache_read_input_tokens=None),
         model="claude-sonnet-5-5",
         _request_id="req_test",
         stop_reason=stop_reason,
@@ -47,6 +49,21 @@ class ApiBackendTest(unittest.TestCase):
         self.assertEqual(out["verdict"], "Suspicious")
         self.assertEqual((out["model"], out["backend"], out["request_id"], out["error"]),
                          ("claude-sonnet-5-5", "api", "req_test", None))
+
+    def test_usage_and_cost_are_recorded(self):
+        out, _ = self.check(response())
+        # 800 input at $2/M + 1200 output at $10/M
+        self.assertEqual(out["usage"], {"input_tokens": 800, "output_tokens": 1200, "cache_creation_input_tokens": 0,
+                                        "cache_read_input_tokens": 0, "cost_usd": 0.0136})
+
+    def test_usage_recorded_when_reply_is_rejected(self):
+        out, _ = self.check(response(text="not json"))
+        self.assertEqual(out["verdict"], "ERROR")
+        self.assertEqual(out["usage"]["output_tokens"], 1200)
+
+    def test_network_error_has_no_usage(self):
+        out, _ = self.check(anthropic.APIConnectionError(request=httpx2.Request("POST", "https://api.test")))
+        self.assertIsNone(out["usage"])
 
     def test_request_uses_agent_instructions_no_tools_and_schema(self):
         _, client = self.check(response())

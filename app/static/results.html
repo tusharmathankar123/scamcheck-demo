@@ -155,7 +155,8 @@
       var verdict = r.verdict === "ERROR" ? '<span class="pill missed">ERROR</span>' : SC.verdictBadge(r.verdict);
       return '<details class="msg" id="msg-' + r.id + '">' +
         "<summary>" +
-          '<span class="msg-top"><span class="msg-id">#' + r.id + '</span><span class="pill cat">' + esc(r.category) + "</span></span>" +
+          '<span class="msg-top"><span class="msg-id">#' + r.id + '</span><span class="pill cat">' + esc(r.category) + "</span>" +
+            (r.channel === "Email" ? '<span class="pill cat">Email</span>' : "") + "</span>" +
           '<span class="msg-verdicts">' + SC.verdictBadge(r.expected) + '<span class="arrow" aria-label="expected, AI said">→</span>' + verdict + "</span>" +
           '<span class="msg-preview">' + esc(r.message) + "</span>" +
         "</summary>" +

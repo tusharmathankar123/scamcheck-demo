@@ -1,0 +1,52 @@
+{
+  "_about": "Agent profile for the governance kit. Everything specific to this agent lives here; the kit's code reads it. Changing it changes the release ID.",
+  "name": "ScamCheck",
+  "agent": {
+    "name": "scamcheck",
+    "instructions": "checker/.claude/agents/scamcheck.md",
+    "test_items": "checker/messages.csv"
+  },
+  "labels": [
+    {"name": "Likely scam", "kind": "positive"},
+    {"name": "Suspicious", "kind": "positive"},
+    {"name": "Can't tell", "kind": "abstain"},
+    {"name": "Looks safe", "kind": "negative"}
+  ],
+  "abstain_on_positive_is_missed": true,
+  "categories": ["Obvious scam", "Subtle scam", "Genuine", "Ambiguous"],
+  "channels": ["Text message", "Email"],
+  "blocking_category": "Obvious scam",
+  "terms": {
+    "item": "message",
+    "items": "messages",
+    "positive": "scam",
+    "positives": "scams",
+    "missed_blocking": "Missed obvious scams"
+  },
+  "reply": {
+    "confidences": ["low", "medium", "high"],
+    "reasons": 3
+  },
+  "roles": {
+    "Fraud": [
+      "Reviewed every missed scam and wrong-level result on the Test results page",
+      "Agreed the safe next steps shown to users"
+    ],
+    "Risk": [
+      "Agreed the gate thresholds before the first run",
+      "Accepted the known limitations, including run-to-run variation"
+    ],
+    "Compliance (with Legal input)": [
+      "Confirmed or changed the proposed EU AI Act classification",
+      "Confirmed users are told they are using an AI tool"
+    ],
+    "Data Protection": [
+      "Confirmed only synthetic data is used",
+      "Set a retention period for every log"
+    ],
+    "Technology": [
+      "Reviewed the independence test results",
+      "Confirmed the prompt version and model are pinned and logged"
+    ]
+  }
+}

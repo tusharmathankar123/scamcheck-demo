@@ -1,6 +1,6 @@
 {
-  "blocked_if_missed_obvious_scams_over": 0,
-  "needs_fixes_if_missed_scams_over": 0,
+  "blocked_if_missed_in_blocking_category_over": 0,
+  "needs_fixes_if_missed_over": 0,
   "needs_fixes_if_false_alarm_rate_over": 0.2,
   "needs_fixes_if_exact_match_below": 0.7
 }

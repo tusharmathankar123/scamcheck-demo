@@ -24,3 +24,153 @@ id,message
 23,Your March statement is ready to view in your online account. No action needed; your direct debit will be collected on the 15th.
 24,"Hi, this is your bank. Please call us back on the number on the back of your card about a recent transaction."
 25,"Hey, saw this and thought of you, check it out: http://short.example.test/x9k2"
+26,"From: Example Bank Security <security@examplebank-alerts.example.test>
+Subject: Action required: your online banking is locked
+
+Dear Customer,
+
+We detected 3 failed sign-in attempts on your account. For your protection, online banking has been locked.
+
+To restore access within 24 hours, verify your identity here:
+http://examplebank-verify.example.test/restore
+
+If you do not verify, your account will be permanently suspended.
+
+Example Bank Security Team"
+27,"From: IT Service Desk <helpdesk@mailbox-support.example.test>
+Subject: Mailbox quota exceeded - messages will be deleted
+
+Your mailbox has reached 99% of its storage limit. Incoming messages are being held and will be deleted in 12 hours.
+
+To keep your messages, re-enter your username and password on the upgrade page:
+http://mailbox-upgrade.example.test/login
+
+Thank you,
+IT Service Desk"
+28,"From: International Lottery Board <winners@intl-lottery.example.test>
+Reply-To: claims.agent.2291@freemail.example.test
+Subject: CONGRATULATIONS - you have won EUR 750,000
+
+Your email address was selected in our annual online draw. To release your prize, reply with your full name, date of birth, home address and bank account details, and pay the EUR 95 processing fee.
+
+Keep this win confidential until the funds are released."
+29,"From: Revenue Refunds <refunds@tax-office-refund.example.test>
+Subject: You are owed a tax refund of EUR 386.20
+Attachment: refund_form.html
+
+After the annual calculation of your tax, you are owed a refund of EUR 386.20.
+
+Open the attached form and enter your card number, expiry date and security code so we can pay the refund to your card within 3 working days."
+30,"From: Mark Doyle <mark.doyle@examp1e-supplies.example.test>
+Subject: Updated remittance details - INV-2291
+Attachment: Bank_details_letter.pdf
+
+Hi Sarah,
+
+Hope you are well. Following our audit, our bank account has changed with effect from this month. Please use the details in the attached letter for invoice INV-2291 and all future payments.
+
+Could you confirm once the records are updated?
+
+Kind regards,
+Mark Doyle
+Accounts Receivable, Example Supplies Ltd"
+31,"From: Siobhan Kelly (CEO) <s.kelly.office@freemail.example.test>
+Subject: Confidential - payment needed today
+
+Hi,
+
+I'm in back-to-back meetings with the board. I need you to process a payment of EUR 18,400 to a new supplier today for an acquisition we are finalising. It's confidential, so please don't discuss it with the team yet.
+
+Reply here and I'll send the account details. I can't take calls right now.
+
+Siobhan
+Sent from my phone"
+32,"From: Example Energy <billing@example-energy.example.test>
+Reply-To: example.energy.refunds@freemail.example.test
+Subject: Overpayment refund of EUR 86.40
+
+Dear customer,
+
+Our records show you overpaid your last bill by EUR 86.40. To receive the refund, simply reply to this email to confirm you would like it processed.
+
+Example Energy Customer Care"
+33,"From: Ciara Byrne via DocShare <no-reply@docshare-files.example.test>
+Subject: Ciara Byrne shared ""Q3 payment schedule.pdf"" with you
+
+Ciara Byrne has shared a file with you.
+
+Q3 payment schedule.pdf
+
+Open the document: http://docshare-files.example.test/view/8f2k
+
+You are receiving this because a file was shared with your email address."
+34,"From: Accounts Department <accounts@northgate-billing.example.test>
+Subject: Overdue invoice 7741 - second reminder
+Attachment: Invoice_7741.zip
+
+Good afternoon,
+
+Our records show invoice 7741 is now 14 days overdue. Please review the attached invoice and arrange payment within 48 hours to avoid the account being passed to our collections partner.
+
+Regards,
+Accounts Department"
+35,"From: Example Bank <notifications@examplebank.example.test>
+Subject: Your October statement is ready
+
+Hello,
+
+Your October statement is now available. To view it, open the Example Bank app or type our web address into your browser yourself.
+
+We will never ask for your PIN, password or one-time codes by email.
+
+Example Bank"
+36,"From: Example Shop <orders@exampleshop.example.test>
+Subject: Order #58213 confirmed
+
+Thanks for your order.
+
+Order #58213
+1 x Desk lamp, EUR 34.99
+Delivery: Thursday 16 October
+
+You can track your order in your account under Orders. No action is needed.
+
+Help centre: https://www.exampleshop.example.test/help
+Unsubscribe from marketing emails: https://www.exampleshop.example.test/unsubscribe"
+37,"From: Aoife Murphy <aoife.murphy@examplecorp.example.test>
+Subject: Team meeting moved to 3pm
+Attachment: agenda.docx
+
+Hi all,
+
+The team meeting is moving from 2pm to 3pm on Thursday, same room. Updated agenda attached.
+
+Thanks,
+Aoife"
+38,"From: Example Shop <news@exampleshop.example.test>
+Subject: Autumn sale - 20% off ends Sunday
+
+Our autumn sale is on. Get 20% off homeware until midnight Sunday.
+
+Shop the sale: https://www.exampleshop.example.test/sale
+
+You are receiving this because you signed up for Example Shop news. Unsubscribe: https://www.exampleshop.example.test/unsubscribe"
+39,"From: Mark Doyle <mark.doyle@example-supplies.example.test>
+Subject: Invoice INV-2310 - October
+Attachment: INV-2310.pdf
+
+Hi Sarah,
+
+Please find attached invoice INV-2310 for October deliveries. Payment terms are 30 days as usual, to the account you already have on file. Nothing has changed on our side.
+
+Kind regards,
+Mark Doyle
+Accounts Receivable, Example Supplies Ltd"
+40,"From: Example Cloud <no-reply@examplecloud.example.test>
+Subject: Reset your password
+
+We received a request to reset the password for your Example Cloud account.
+
+Reset your password: https://examplecloud.example.test/reset/7Hq2
+
+This link expires in 30 minutes. If you did not ask to reset your password, you can ignore this email."
