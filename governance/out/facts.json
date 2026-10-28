@@ -1,18 +1,18 @@
 {
-  "generated": "2026-10-28T11:01:05+00:00",
+  "generated": "2026-10-28T13:26:14+00:00",
   "release": {
-    "release_id": "50d6fe18",
+    "release_id": "d70bdf1a",
     "identity": {
       "prompt_version": "e2f2dc8c5750bcfc78d761a8dc576e4b531253e7ff88a2c4a1720f3e9df21500",
       "model": "claude-sonnet-5-5",
       "backend": "api",
       "thresholds": "76444d7deda504e5d0f4526d63049dca09401954aae7f500fbb51023610257a1",
       "test_set": "0db404b68829a85eb86c90486600b8d0cc95ff23707704931d1536bfb13a3583",
-      "code": "8f575f09c3dd6bbebe5f551d7dbc76bfd285465cfb6ac9743612a0df9b864c0e",
+      "code": "a8834d84435b2bc168cfde2c116502415ee6c8ec78db78fda437cc5caa49051e",
       "host": "Render",
       "region": "Frankfurt (EU)"
     },
-    "commit": "2580123f033e"
+    "commit": "2e16a9ac83be"
   },
   "decision": {
     "statement": "Approve ScamCheck for a public demo using synthetic messages only",
@@ -75,7 +75,7 @@
       "owner": "Technology",
       "evidence": [
         "120 of 120 baseline verdicts carry run, message, model, prompt fingerprint, backend, time and API request ID",
-        "Release ID 50d6fe18 changes if the instructions, model, scoring, test set, code or host change"
+        "Release ID d70bdf1a changes if the instructions, model, scoring, test set, code or host change"
       ]
     },
     {
@@ -97,7 +97,7 @@
       "proven_by": "people",
       "owner": "All five roles",
       "evidence": [
-        "Sign-offs count only for release 50d6fe18; they are recorded in the live app"
+        "Sign-offs count only for release d70bdf1a; they are recorded in the live app"
       ]
     }
   ],
@@ -422,7 +422,7 @@
     {
       "suite": "Sign-in, limits and headers",
       "target": "app.test_server",
-      "tests": 35,
+      "tests": 36,
       "passed": true
     },
     {
