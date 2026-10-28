@@ -1,14 +1,14 @@
 {
-  "release_id": "c0456ab0",
+  "release_id": "50d6fe18",
   "identity": {
     "prompt_version": "e2f2dc8c5750bcfc78d761a8dc576e4b531253e7ff88a2c4a1720f3e9df21500",
     "model": "claude-sonnet-5-5",
     "backend": "api",
     "thresholds": "76444d7deda504e5d0f4526d63049dca09401954aae7f500fbb51023610257a1",
     "test_set": "0db404b68829a85eb86c90486600b8d0cc95ff23707704931d1536bfb13a3583",
-    "code": "040f1d440fb74945e79626fd48c2feb004a40c4626d821094dc98f2eb19c83f6",
+    "code": "8f575f09c3dd6bbebe5f551d7dbc76bfd285465cfb6ac9743612a0df9b864c0e",
     "host": "Render",
     "region": "Frankfurt (EU)"
   },
-  "commit": "13cbbc8fdf0a"
+  "commit": "2580123f033e"
 }

@@ -1,6 +1,6 @@
 # Governance Card
 
-**Release `c0456ab0`** · commit `13cbbc8fdf0a` · generated 2026-10-08 17:02:18 UTC
+**Release `50d6fe18`** · commit `2580123f033e` · generated 2026-10-28 11:01:05 UTC
 
 Status: **awaiting human sign-off**. The app shows the live sign-offs and re-review triggers for this release. Any change to the instructions, model, scoring, test set, code or host creates a new release and resets the sign-offs.
 
@@ -41,7 +41,7 @@ _Source: code — computed from the run log, settings, evidence files and automa
 
 **C4 evidence:**
 - 120 of 120 baseline verdicts carry run, message, model, prompt fingerprint, backend, time and API request ID
-- Release ID c0456ab0 changes if the instructions, model, scoring, test set, code or host change
+- Release ID 50d6fe18 changes if the instructions, model, scoring, test set, code or host change
 
 **C5 evidence:**
 - Hosted checks passed: 6 of 6 (HTTPS, sign-in, headers, lockout, phone)
@@ -49,23 +49,24 @@ _Source: code — computed from the run log, settings, evidence files and automa
 - Retention periods: not yet set (Data Protection)
 
 **C6 evidence:**
-- Sign-offs count only for release c0456ab0; they are recorded in the live app
+- Sign-offs count only for release 50d6fe18; they are recorded in the live app
 
 ## 3. Independent check by the governance agent
 _Source: AI — the governance agent checked each claim against the raw files; it cannot change a fact or a status_
 
-- C1: Supported — compute_metrics.py's latest run (6242c6e4: 32 exact, 0 missed, 0 false alarms, "Ready for human review") matches baseline.latest, and my own count of all three baseline runs in inbox/runs.jsonl against answer_key.csv gives 32 of 40 exact each time, above the 70% minimum in thresholds.json.
-- C2: Cannot verify — the counts match the raw files (0 missed scams in 3 runs; ID 40 was answered "Looks safe" instead of "Can't tell" in each run, giving 3 less-cautious verdicts of 120), but the statement that unreadable replies become ERROR and show as Can't tell rests on an automated test suite I cannot see or re-run.
-- C3: Cannot verify — evidence/independence_tests.json does record 4 of 4 passes dated 2026-10-07, but these are manual build-team results (I2 has no automated check) and the automated re-checks are not readable from the files I may use.
-- C4: Cannot verify — all 120 baseline verdicts carry a request ID and the same prompt fingerprint and model, but I cannot recompute the release ID or confirm that it changes when the instructions, model, scoring, test set, code or host change.
-- C5: Cannot verify — evidence/hosted_checks.json records 6 of 6 passes as stated, but the probe check that no message text is stored, and the "retention not yet set" status, cannot be confirmed from the files I may read.
-- C6: Cannot verify — sign-offs are recorded in the live app, which is not among the files I may read; the card itself shows all five roles as Pending.
+- C1: Supported — compute_metrics.py matches baseline.latest (run 6242c6e4, 32 exact, 0 missed, 0 false alarms, gate "Ready for human review"); all three baseline runs in inbox/runs.jsonl (98cce79b, 7484aa04, 6242c6e4) score 32 of 40 exact against answer_key.csv, which is 80% against the 70% minimum in thresholds.json.
+- C2: Cannot verify — the counts match the raw files (0 missed scams in all 3 runs; the only less-cautious verdict is ID 40, "Looks safe" where the key says "Can't tell", once per run = 3 of 120), but the statement that unreadable or refused replies become ERROR (automated test passing) cannot be confirmed from the files I may read, because test results are not among them.
+- C3: Cannot verify — the 4 of 4 independence results match evidence/independence_tests.json, but those are build-team manual records and the "automated re-checks passing" statement cannot be confirmed without test output; I2 has no automated check at all.
+- C4: Cannot verify — all 120 baseline verdicts in inbox/runs.jsonl have run, message, model, prompt fingerprint, backend, time and request ID (0 missing), but the statement that the release ID changes when the instructions, model, scoring, test set, code or host change depends on automated tests I cannot see.
+- C5: Cannot verify — hosted checks 6 of 6 pass in evidence/hosted_checks.json (build-team records, dated 2026-10-07), but "a probe check stored message text: no" and the automated suites cannot be confirmed from the files I may read; retention is correctly shown as not yet set.
+- C6: Cannot verify — the sign-offs are recorded in the live app, which is outside the files I may read; the card shows all five as Pending, consistent with the "open" status.
 Issues:
-- Commit is shown as "f259b89078e7+uncommitted", so the release was built from code that is not saved in version control; the code fingerprint cannot be matched to a stored commit.
-- Section 3 of the card ("Not yet checked") and the Section 5 explanation ("Not yet drafted") are still placeholders; they depend on this check and the limitations draft being added.
-- evidence/run_variation.md covers an older prompt version (04f93fcd…, 25 items per run), not the one in this release (e2f2dc8c…); the card does not use it, but it should not be read as evidence for release c0456ab0.
-- Section 5 of the card lists the 8 failures from the latest run only. ID 19 also changed between runs and is listed, but it is not a failure in the latest run.
-- No sentence in the card was found to claim more than out/facts.json supports; the "Decision requested" wording about approval is the question being put to the people, not a finding.
+- Card section 4 says "Scoring is strict: only an exact match passes; a scam rated 'Can't tell' counts as missed." This scoring rule is not stated in out/facts.json; I did not verify it against the code.
+- Card section 7 says the automated suites were "re-run by code" and all passed. facts.json only records the test counts and passed=true; I cannot confirm they were run or passed.
+- Card section 10 says a trigger "never switches the app off" and that a thumbs-down "is an opinion, not proof the AI was wrong". facts.json lists only the trigger thresholds, not these statements.
+- Card section 1 says "Every page tells users never to paste real or confidential data". facts.json takes this from decision.json; no file I checked confirms what the app's pages say.
+- C2's claim title says "mistakes lean cautious", but ID 40 (an email) went the less cautious way in all 3 runs. The card does disclose this and the status is Partly, so I count it as a wording note, not an error.
+- The card shows "Exact match 80%–80%" and three identical 32-of-40 results. In the raw runs the messages that missed differ between runs (ID 19 was wrong only in the second run; ID 21 was wrong in the first and third), so identical totals hide some run-to-run variation. The card does list IDs 19 and 21 under known limitations.
 
 ## 4. Results on the test set
 _Source: code — inbox/runs.jsonl, scored by compute_metrics.py_
@@ -112,12 +113,12 @@ _Source: code for the facts; the explanation after them is AI-drafted, for a per
 
 **Explanation (AI-drafted, not yet edited by a person):**
 
-- **Subtle scams are sometimes rated too strongly.** For IDs 10, 14 and 16 the checker said "Likely scam" where the answer key says "Suspicious". These are polite or low-pressure messages (an invoice change with no urgency, a mild deadline, only a link). The error is on the cautious side, but a user may be told "Likely scam" when the honest answer is "be careful".
-- **Genuine messages with little content are often met with "Can't tell".** For IDs 20, 21 and 23 (a code message, a delivery notice with no link, a billing notice) the checker would not call them safe. This is cautious and not dangerous, but it can leave users unsure about harmless messages.
-- **Some answers change from one run to the next.** ID 19 went "Looks safe", "Can't tell", "Looks safe", and ID 21 went the opposite way. The same message can get a different answer if it is checked again.
-- **Unclear messages get unclear answers.** For ID 25 (unknown sender, short link) the checker said "Suspicious" where the key says "Can't tell". This leans cautious, and the message really is hard to judge.
-- **One mistake leaned the less cautious way.** For ID 40, a password-reset email, the checker said "Looks safe" where the key says "Can't tell". A reset is real only if the person asked for it. The checker cannot know that, so users should not treat "Looks safe" as a guarantee.
-- **The test is small and synthetic, and emails are judged from pasted text.** Real-world messages, other languages and new scam types are not covered. For emails the checker cannot see who really sent them, where links lead or what is in an attachment. A pasted sender line can also be faked.
+- **It leans towards caution, not carelessness.** Almost every wrong answer on the test set was on the cautious side, and no scam was called safe. The checker is more likely to worry about a harmless message than to wave a scam through.
+- **Subtle scams can get a stronger label than the answer key expects.** For ID 10 (an invoice redirection that is polite and has no urgency), ID 14 (a plausible brand with a mild deadline) and ID 16 (only a link, no fee asked), the checker said "Likely scam" where the key says "Suspicious". These scams are well disguised, so the checker may sound more certain than the evidence supports.
+- **Plain, genuine texts often get "Can't tell".** ID 20 (a code with no request), ID 21 (a delivery notice with no link) and ID 23 (a billing notice with no link or payment request) are real messages. The checker would not call them safe, because similar wording also appears in scams. A user may be left unsure about a harmless message.
+- **Unclear messages can go either way.** ID 25 (unknown sender, short link) was rated "Suspicious" when "Can't tell" was the expected answer. ID 40, a password-reset email, was rated "Looks safe". That is the one mistake in the less cautious direction. A password reset is only real if the person asked for it, so "Looks safe" can mislead.
+- **The same message can get a different answer on a different run.** ID 19 went from "Looks safe" to "Can't tell" and back again, and ID 21 did the opposite. A single check should not be treated as final.
+- **Emails are judged on pasted text only.** The checker cannot see where a link really leads, whether the sender is verified, or what an attachment contains, and the sender lines can be faked. The test set is also small and synthetic, so it says little about real messages.
 
 ## 6. Where data goes
 _Source: code (a probe check sent through the real server code) and decision.json_
@@ -176,7 +177,7 @@ _Source: code — every human-owned field in decision.json that is still empty_
 ## 10. Re-review triggers
 _Source: decision.json; checked live by the app_
 
-- Any change to release `c0456ab0` (instructions, model, scoring, test set, code or host): a new release, with all sign-offs reset.
+- Any change to release `50d6fe18` (instructions, model, scoring, test set, code or host): a new release, with all sign-offs reset.
 - More than 20% of “Was this right?” answers are 👎 over 7 days, once there are at least 10 answers.
 - More than 5% of live checks end in an error over 7 days, once there are at least 20 checks.
 - The approval ends on 15 November 2026.
@@ -184,7 +185,7 @@ _Source: decision.json; checked live by the app_
 A trigger marks the card “Re-review needed”; it never switches the app off. A 👎 is an opinion, not proof the AI was wrong.
 
 ## 11. Sign-off
-_Source: people — recorded in the app against release `c0456ab0`_
+_Source: people — recorded in the app against release `50d6fe18`_
 
 - Fraud: Pending
 - Risk: Pending
