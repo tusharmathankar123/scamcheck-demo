@@ -100,11 +100,12 @@ class ServerTest(unittest.TestCase):
         res, me = self.request("GET", "/api/me")
         self.assertEqual((me["access_required"], me["signed_in"]), (True, False))
 
-    def test_walkthrough_is_public_but_other_pages_are_not(self):
-        res, _ = self.request("GET", "/walkthrough")
-        self.assertEqual(res.status, 200)
-        self.assertTrue(res.getheader("Content-Type").startswith("text/html"))
-        for path in ("/", "/governance", "/walkthrough.html"):
+    def test_explainer_pages_are_public_but_other_pages_are_not(self):
+        for path in ("/walkthrough", "/how-it-works"):
+            res, _ = self.request("GET", path)
+            self.assertEqual(res.status, 200, path)
+            self.assertTrue(res.getheader("Content-Type").startswith("text/html"))
+        for path in ("/", "/governance", "/walkthrough.html", "/how-it-works.html"):
             res, _ = self.request("GET", path)
             self.assertEqual(res.status, 303, path)
 
