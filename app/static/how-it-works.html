@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ScamCheck · How it works</title>
+  <meta name="description" content="How ScamCheck is built and tested: two AIs kept apart, plain-code scoring, a governance card and named sign-offs.">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+  <style>
+/* Plain Swiss: white, black, one signal red. Hairlines instead of boxes; section number and topic sit in the left column. */
+:root {
+  --bg: #ffffff; --ink: #111111; --muted: #5c5c5c; --rule: #d9d9d9; --tint: #f2f2f2;
+  --red: #d42a24; --red-tint: #fdeceb;
+  --sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: "SF Mono", Menlo, Consolas, monospace;
+  /* Older colour names used by the page's markup and diagrams, mapped onto the three colours. */
+  --card: var(--bg); --line: var(--rule);
+  --teal: var(--ink); --teal-soft: var(--tint); --indigo: var(--ink); --indigo-soft: var(--bg);
+  --green: var(--ink); --green-soft: var(--tint); --amber: var(--red); --amber-soft: var(--red-tint);
+  --red-soft: var(--red-tint); --yellow: var(--muted); --yellow-soft: var(--tint); --grey: var(--muted); --grey-soft: var(--tint);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111111; --ink: #f2f2f2; --muted: #a3a3a3; --rule: #333333; --tint: #1e1e1e; --red: #ff5b52; --red-tint: #3a1614; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #111111; --ink: #f2f2f2; --muted: #a3a3a3; --rule: #333333; --tint: #1e1e1e; --red: #ff5b52; --red-tint: #3a1614; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 17px/1.55 var(--sans); }
+.page { max-width: 1120px; margin: 0 auto; padding-inline: 24px; padding-block: 48px 80px; }
+h1, h2, h3 { text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2.6rem, 7.5vw, 5.2rem); font-weight: 700; line-height: .95; letter-spacing: -.035em; }
+h2 { font-size: clamp(1.45rem, 3vw, 2.05rem); font-weight: 700; line-height: 1.1; letter-spacing: -.02em; }
+h3 { font-size: 1rem; font-weight: 700; }
+p { margin: 0; max-width: 64ch; }
+.muted { color: var(--muted); }
+code, .mono { font-family: var(--mono); font-size: .86em; }
+.dot { color: var(--red); }
+a { color: var(--ink); text-decoration-color: var(--red); text-underline-offset: 3px; }
+
+.hero { display: grid; gap: 22px; padding-bottom: 44px; }
+.kicker { font-size: .9rem; color: var(--muted); }
+.hero > p { font-size: 1.2rem; max-width: 58ch; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0 28px; margin-top: 10px; }
+.fact { display: grid; gap: 4px; align-content: start; border-top: 1px solid var(--ink); padding-top: 10px; }
+.fact b { font-size: clamp(2.4rem, 5vw, 3.6rem); font-weight: 700; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.fact span { color: var(--muted); font-size: .92rem; }
+
+section { display: grid; grid-template-columns: 200px minmax(0, 1fr); column-gap: 40px; row-gap: 0; padding-block: 44px; border-top: 1px solid var(--ink); }
+section > * { grid-column: 2; min-width: 0; }
+section > *:not(.sec):not(:nth-child(2)) { margin-top: 22px; }
+section > .sec { grid-column: 1; grid-row: 1 / span 30; align-self: start; display: flex; gap: 10px; font-size: .95rem; color: var(--muted); margin: 0; }
+.sec b { color: var(--red); font-weight: 700; }
+.head { display: grid; gap: 10px; }
+figure { margin: 0; display: grid; gap: 10px; min-width: 0; }
+figcaption { font-size: .9rem; color: var(--muted); max-width: 72ch; }
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+svg.diagram { display: block; width: 100%; height: auto; min-width: 640px; color: var(--ink); font-family: var(--sans); }
+
+.zone { fill: none; stroke: var(--rule); stroke-width: 1; }
+.zone-label { font: 700 11px var(--sans); letter-spacing: .06em; fill: var(--muted); }
+.zone-sub { font-size: 12px; fill: var(--muted); }
+.bx { fill: var(--bg); stroke: var(--rule); stroke-width: 1; }
+.bx-ai { fill: var(--tint); stroke: var(--ink); stroke-width: 1; }
+.bx-code { fill: var(--bg); stroke: var(--ink); stroke-width: 1; }
+.bx-human { fill: var(--red-tint); stroke: var(--red); stroke-width: 1.5; }
+.t { font-size: 14px; font-weight: 700; fill: var(--ink); }
+.s { font-size: 12px; fill: var(--muted); }
+.a { stroke: currentColor; stroke-width: 1.2; fill: none; }
+.al { font-size: 12px; fill: var(--ink); }
+.tag { font: 700 10px var(--sans); letter-spacing: .06em; }
+.tag-ai, .tag-code { fill: var(--muted); } .tag-human { fill: var(--red); }
+.grid-line { stroke: var(--rule); stroke-width: 1; }
+.axis { font: 12px var(--sans); fill: var(--muted); font-variant-numeric: tabular-nums; }
+.thr { stroke: var(--red); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.thr-label { font: 700 12px var(--sans); fill: var(--red); }
+.dot-cli { fill: var(--muted); } .dot-api { fill: var(--ink); }
+.ring { fill: none; stroke: var(--red); stroke-width: 1.5; }
+.val { font: 700 12px var(--sans); fill: var(--ink); }
+.grp { font: 700 12px var(--sans); fill: var(--ink); }
+
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0 28px; }
+.rule { display: flex; gap: 12px; align-items: baseline; padding-top: 12px; border-top: 1px solid var(--rule); font-size: .95rem; }
+.rule i { font-style: normal; font-weight: 700; color: var(--red); }
+
+.ladder { display: grid; }
+.step { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-items: baseline; padding-block: 14px; border-top: 1px solid var(--rule); }
+.step .q { font-weight: 700; }
+.step .why { grid-column: 1 / -1; font-size: .9rem; color: var(--muted); }
+.out { font-weight: 700; font-size: .92rem; white-space: nowrap; }
+.out.red, .out.amber { color: var(--red); } .out.green { color: var(--ink); }
+.step.final { border-top: 2px solid var(--ink); }
+.down { font-size: .78rem; color: var(--muted); padding-block: 4px; }
+.here { white-space: nowrap; margin-left: 8px; font-size: .75rem; font-weight: 700; color: var(--red); }
+
+.vgrid { border-collapse: collapse; width: 100%; min-width: 360px; font-size: .85rem; }
+.vgrid th { font-weight: 400; color: var(--muted); font-size: .78rem; padding: 6px 4px; text-align: center; border-bottom: 1px solid var(--ink); }
+.vgrid th[scope=row] { text-align: left; color: var(--ink); white-space: nowrap; border-bottom: 1px solid var(--rule); }
+.vgrid td { text-align: center; font-weight: 700; font-size: 1.2rem; font-variant-numeric: tabular-nums; height: 50px; border-bottom: 1px solid var(--rule); }
+.c-pass { background: var(--tint); }
+.c-close, .c-unsure { color: var(--muted); }
+.c-zero { color: var(--muted); font-weight: 400 !important; }
+.c-watch, .c-watch-fa { color: var(--red); box-shadow: inset 0 0 0 1.5px var(--red); }
+.c-less { color: var(--red); background: var(--red-tint); outline: 1.5px dashed var(--red); outline-offset: -5px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .84rem; color: var(--muted); }
+.legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 6px; vertical-align: -1px; }
+.l-pass::before { background: var(--tint); box-shadow: inset 0 0 0 1px var(--rule); }
+.l-close::before, .l-unsure::before { box-shadow: inset 0 0 0 1px var(--muted); }
+.l-miss::before, .l-fa::before { box-shadow: inset 0 0 0 1.5px var(--red); }
+.l-less::before { background: var(--red-tint); outline: 1.5px dashed var(--red); outline-offset: -2px; }
+
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 370px), 1fr)); gap: 32px; align-items: start; }
+.two > * { min-width: 0; }
+
+.tests { list-style: none; margin: 0; padding: 0; display: grid; }
+.tests li { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 2px 12px; padding-block: 12px; border-top: 1px solid var(--rule); }
+.tests .ok { grid-row: span 2; font-weight: 700; font-size: .78rem; letter-spacing: .04em; }
+.tests b { font-weight: 700; }
+.tests span.muted { font-size: .92rem; }
+
+.who, .cust { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 28px; }
+.cust { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.who-col, .cust-col { display: grid; gap: 4px; align-content: start; padding-top: 10px; border-top: 2px solid var(--ink); font-size: .94rem; }
+.who-col span, .cust-col span { color: var(--muted); }
+.who-col b, .cust-col b { font-weight: 700; }
+.claims-mini { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 28px; font-size: .94rem; }
+.claims-mini > div { padding-block: 8px; border-top: 1px solid var(--rule); }
+.cm { display: inline-block; min-width: 58px; font-weight: 700; font-size: .8rem; }
+.cm.ok { color: var(--ink); } .cm.wait { color: var(--red); } .cm.open { color: var(--muted); }
+.more { font-weight: 700; }
+
+.stages { list-style: none; margin: 0; padding: 0; display: grid; }
+.stages li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 4px 14px; align-items: baseline; padding-block: 12px; border-top: 1px solid var(--rule); }
+.num { font-weight: 700; font-variant-numeric: tabular-nums; }
+.stages li.next .num { color: var(--muted); }
+.stages .what { display: grid; gap: 2px; }
+.stages .what span { font-size: .9rem; color: var(--muted); }
+.st { font-weight: 700; font-size: .75rem; letter-spacing: .04em; white-space: nowrap; }
+.st.done { color: var(--ink); } .st.todo { color: var(--muted); } .st.part { color: var(--red); }
+.note { font-size: .85rem; color: var(--muted); padding-top: 20px; border-top: 1px solid var(--ink); }
+
+@media (max-width: 760px) {
+  .page { padding-inline: 16px; padding-block: 28px 56px; }
+  section { grid-template-columns: minmax(0, 1fr); padding-block: 32px; }
+  section > *, section > .sec { grid-column: 1; grid-row: auto; }
+  section > .sec { margin-bottom: 10px; }
+  .step { grid-template-columns: 1fr; }
+  .stages li { grid-template-columns: 30px minmax(0, 1fr); }
+  .stages .st { grid-column: 2; }
+}
+</style>
+  <style>body { margin: 0; } [hidden] { display: none !important; }</style>
+</head>
+<body>
+<main class="page">
+  <header class="hero">
+    <p class="kicker">Demo · synthetic data only · <a href="/">try the checker</a> (needs the demo access code)</p>
+    <h1>How ScamCheck works<span class="dot">.</span></h1>
+    <p>ScamCheck is a demo AI that tells you whether a text message or an email looks like a scam. Around it sit plain-code tests, a scoring gate and a governance review, so that people can decide whether it is fit to use. The AI never signs itself off.</p>
+    <div class="facts" aria-label="Headline results">
+      <div class="fact good"><b>0</b><span>scams missed in 3 runs of 40 texts and emails</span></div>
+      <div class="fact good"><b>0</b><span>false alarms</span></div>
+      <div class="fact"><b>80%</b><span>exact match in every run (minimum 70%)</span></div>
+      <div class="fact"><b>4 / 4</b><span>independence tests passed</span></div>
+    </div>
+  </header>
+
+  <!-- 1. Architecture -->
+  <section aria-labelledby="s1">
+    <p class="sec"><b>1</b>Two AIs, kept apart</p>
+    <div class="head">
+      <h2 id="s1">The checker can't see the answers. The reviewer can't change the checker.</h2>
+      <p class="muted">One AI judges messages. A second AI reviews how well it did. Plain code sits between them and keeps the audit trail, so neither AI can mark its own homework.</p>
+    </div>
+    <figure>
+      <div class="scroll">
+        <svg class="diagram" viewBox="0 0 960 500" role="img" aria-label="Test messages without labels go to the Checker AI. A plain-code runner logs each verdict to an audit log. A scoring script compares the log with the answer key and applies the gate. The Governance AI drafts a card from those numbers, and five named people sign off.">
+          <defs>
+            <marker id="ar1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+          </defs>
+          <!-- zones -->
+          <rect class="zone" x="12" y="12" width="296" height="262" rx="18"/>
+          <text class="zone-label" x="32" y="42">CHECKER SIDE</text>
+          <text class="zone-sub" x="32" y="60">its own folder · cannot read the answer key</text>
+          <rect class="zone" x="652" y="148" width="296" height="340" rx="18"/>
+          <text class="zone-label" x="672" y="176">GOVERNANCE SIDE</text>
+
+          <!-- checker side -->
+          <rect class="bx" x="36" y="80" width="248" height="60" rx="12"/>
+          <text class="t" x="160" y="106" text-anchor="middle">40 test items</text>
+          <text class="s" x="160" y="126" text-anchor="middle">25 texts + 15 emails · no labels</text>
+          <line class="a" x1="160" y1="140" x2="160" y2="188" marker-end="url(#ar1)"/>
+          <text class="al" x="170" y="169">one at a time</text>
+          <rect class="bx-ai" x="36" y="190" width="248" height="62" rx="12"/>
+          <text class="tag tag-ai" x="50" y="207">AI</text>
+          <text class="t" x="160" y="219" text-anchor="middle">Checker AI</text>
+          <text class="s" x="160" y="239" text-anchor="middle">Claude Sonnet 5.5 · no tools</text>
+
+          <!-- plain code -->
+          <line class="a" x1="284" y1="221" x2="348" y2="221" marker-end="url(#ar1)"/>
+          <text class="al" x="316" y="211" text-anchor="middle">verdict</text>
+          <rect class="bx-code" x="350" y="190" width="260" height="62" rx="12"/>
+          <text class="tag tag-code" x="364" y="207">CODE</text>
+          <text class="t" x="480" y="219" text-anchor="middle">Runner</text>
+          <text class="s" x="480" y="239" text-anchor="middle">checks each reply, never retries</text>
+          <line class="a" x1="480" y1="252" x2="480" y2="298" marker-end="url(#ar1)"/>
+          <text class="al" x="490" y="280">appends a line</text>
+          <rect class="bx-code" x="350" y="300" width="260" height="62" rx="12"/>
+          <text class="tag tag-code" x="364" y="317">CODE</text>
+          <text class="t" x="480" y="329" text-anchor="middle">Audit log</text>
+          <text class="s" x="480" y="349" text-anchor="middle">every verdict, model, prompt version</text>
+
+          <!-- governance side -->
+          <rect class="bx" x="676" y="190" width="248" height="62" rx="12"/>
+          <text class="t" x="800" y="217" text-anchor="middle">Answer key + thresholds</text>
+          <text class="s" x="800" y="237" text-anchor="middle">set before the first run</text>
+          <line class="a" x1="800" y1="252" x2="800" y2="298" marker-end="url(#ar1)"/>
+          <text class="al" x="810" y="280">compared with</text>
+          <line class="a" x1="610" y1="331" x2="674" y2="331" marker-end="url(#ar1)"/>
+          <text class="al" x="642" y="321" text-anchor="middle">reads</text>
+          <rect class="bx-code" x="676" y="300" width="248" height="62" rx="12"/>
+          <text class="tag tag-code" x="690" y="317">CODE</text>
+          <text class="t" x="800" y="329" text-anchor="middle">Scoring, gate + card</text>
+          <text class="s" x="800" y="349" text-anchor="middle">every fact built by code</text>
+          <line class="a" x1="800" y1="362" x2="800" y2="408" marker-end="url(#ar1)"/>
+          <text class="al" x="810" y="390">card to check</text>
+          <rect class="bx-ai" x="676" y="410" width="248" height="62" rx="12"/>
+          <text class="tag tag-ai" x="690" y="427">AI</text>
+          <text class="t" x="800" y="439" text-anchor="middle">Governance AI</text>
+          <text class="s" x="800" y="459" text-anchor="middle">checks the card · never approves</text>
+
+          <!-- humans -->
+          <line class="a" x1="676" y1="441" x2="612" y2="441" marker-end="url(#ar1)"/>
+          <text class="al" x="644" y="431" text-anchor="middle">checked</text>
+          <rect class="bx-human" x="350" y="410" width="260" height="62" rx="12"/>
+          <text class="tag tag-human" x="364" y="427">PEOPLE</text>
+          <text class="t" x="480" y="439" text-anchor="middle">5 named sign-offs</text>
+          <text class="s" x="480" y="459" text-anchor="middle">Fraud · Risk · Compliance · DP · Tech</text>
+        </svg>
+      </div>
+      <figcaption>Grey boxes are AI, white boxes are plain code that behaves the same way every time, and the red box is people. Code builds every fact and status on the governance card; the Governance AI only checks them against the raw files and explains the limitations.</figcaption>
+    </figure>
+    <div class="rules">
+      <div class="rule"><i>1</i><span><b>Separate folders.</b> The checker runs in a folder that does not contain the answer key, and it has no tools to open files.</span></div>
+      <div class="rule"><i>2</i><span><b>Locked permissions.</b> The Governance AI may run one script and write only its card. Edits to the checker are blocked.</span></div>
+      <div class="rule"><i>3</i><span><b>Fingerprinted prompt.</b> Every log line records a fingerprint of the checker's instructions, so any change shows up and needs a new baseline.</span></div>
+    </div>
+  </section>
+
+  <!-- 2. One live check -->
+  <section aria-labelledby="s2">
+    <p class="sec"><b>2</b>One live check</p>
+    <div class="head">
+      <h2 id="s2">What happens when someone taps “Check message”</h2>
+      <p class="muted">The app sends the message to the same checker that was tested, then checks the reply before showing it. Anything malformed becomes “Can’t tell”, never a guess. For an email, the person can add the From, Reply-To and Subject lines; the server puts them above the email text, in the same layout as the test emails.</p>
+    </div>
+    <figure>
+      <div class="scroll">
+        <svg class="diagram" viewBox="0 0 960 250" role="img" aria-label="The phone sends the message to the ScamCheck server. The server sends the checker's instructions and the message to Claude Sonnet 5.5 with no tools. Claude returns a JSON verdict. The server checks it, logs a fingerprint, and returns the verdict, three reasons and safe next steps to the phone.">
+          <defs>
+            <marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+          </defs>
+          <rect class="bx" x="20" y="20" width="200" height="210" rx="14"/>
+          <text class="t" x="120" y="52" text-anchor="middle">Phone or browser</text>
+          <text class="s" x="120" y="112" text-anchor="middle">pastes a synthetic</text>
+          <text class="s" x="120" y="130" text-anchor="middle">message</text>
+          <text class="s" x="120" y="196" text-anchor="middle">taps “Was this right?”</text>
+
+          <rect class="bx-code" x="380" y="20" width="220" height="210" rx="14"/>
+          <text class="tag tag-code" x="396" y="40">CODE</text>
+          <text class="t" x="490" y="60" text-anchor="middle">ScamCheck server</text>
+          <text class="s" x="490" y="80" text-anchor="middle">Render, Frankfurt</text>
+          <text class="s" x="490" y="112" text-anchor="middle">checks the reply: one of 4</text>
+          <text class="s" x="490" y="130" text-anchor="middle">verdicts, exactly 3 reasons</text>
+          <text class="s" x="490" y="180" text-anchor="middle">logs a fingerprint of the</text>
+          <text class="s" x="490" y="198" text-anchor="middle">message, never the text</text>
+
+          <rect class="bx-ai" x="740" y="20" width="200" height="210" rx="14"/>
+          <text class="tag tag-ai" x="756" y="40">AI</text>
+          <text class="t" x="840" y="60" text-anchor="middle">Claude Sonnet 5.5</text>
+          <text class="s" x="840" y="80" text-anchor="middle">via the Anthropic API</text>
+          <text class="s" x="840" y="130" text-anchor="middle">same instructions as</text>
+          <text class="s" x="840" y="148" text-anchor="middle">the test runs</text>
+          <text class="s" x="840" y="190" text-anchor="middle">no tools · no web</text>
+
+          <line class="a" x1="220" y1="92" x2="378" y2="92" marker-end="url(#ar2)"/>
+          <text class="al" x="299" y="82" text-anchor="middle">message</text>
+          <line class="a" x1="600" y1="92" x2="738" y2="92" marker-end="url(#ar2)"/>
+          <text class="al" x="669" y="68" text-anchor="middle">instructions</text>
+          <text class="al" x="669" y="82" text-anchor="middle">+ message</text>
+          <line class="a" x1="740" y1="160" x2="602" y2="160" marker-end="url(#ar2)"/>
+          <text class="al" x="671" y="150" text-anchor="middle">JSON verdict</text>
+          <line class="a" x1="380" y1="160" x2="222" y2="160" marker-end="url(#ar2)"/>
+          <text class="al" x="301" y="140" text-anchor="middle">verdict, 3 reasons,</text>
+          <text class="al" x="301" y="154" text-anchor="middle">safe next steps</text>
+        </svg>
+      </div>
+      <figcaption>The checker only sees text: for an email it can spot a name that doesn’t match the address, a different Reply-To or a lookalike domain, but not sender authentication, where a link really leads, or what an attachment holds. The four possible verdicts are Likely scam, Suspicious, Looks safe and Can’t tell. The safe next steps are always the same: don’t click links, contact your bank on its official number, report it.</figcaption>
+    </figure>
+  </section>
+
+  <!-- 3. Scoring and the gate -->
+  <section aria-labelledby="s3">
+    <p class="sec"><b>3</b>Scoring and the gate</p>
+    <div class="head">
+      <h2 id="s3">Strict scoring, and a gate that never says “Approved”</h2>
+      <p class="muted">Only an exact match passes. “Likely scam” when “Suspicious” was expected is a fail, and “Can’t tell” on a scam counts as a missed scam. The thresholds were set before the first run.</p>
+    </div>
+    <div class="two">
+      <div class="ladder" role="list" aria-label="Gate rules, checked in order">
+        <div class="step" role="listitem">
+          <span class="q">Was any obvious scam missed?</span><span class="out red">Yes → Blocked</span>
+          <span class="why">Limit: 0</span>
+        </div>
+        <div class="down">NO ↓</div>
+        <div class="step" role="listitem">
+          <span class="q">Any scam missed, false alarms over 20%, exact match under 70%, or any errors?</span><span class="out amber">Yes → Needs fixes</span>
+          <span class="why">Each breach is listed by name, for example “Missed scams: 2 (limit 0)”.</span>
+        </div>
+        <div class="down">NO ↓</div>
+        <div class="step final" role="listitem">
+          <span class="q">Ready for human review <span class="here">LATEST RUN</span></span><span class="out green">→ People decide</span>
+          <span class="why">This is a prompt for people to look, not an approval.</span>
+        </div>
+      </div>
+      <figure>
+        <div class="scroll">
+          <table class="vgrid" aria-label="Expected verdict compared with the AI's verdict, latest run">
+            <thead><tr><th>Expected ↓ · AI →</th><th>Likely scam</th><th>Suspicious</th><th>Can’t tell</th><th>Looks safe</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Likely scam</th><td class="c-pass">18</td><td class="c-zero">0</td><td class="c-watch">0</td><td class="c-watch">0</td></tr>
+              <tr><th scope="row">Suspicious</th><td class="c-close">3</td><td class="c-pass">5</td><td class="c-watch">0</td><td class="c-watch">0</td></tr>
+              <tr><th scope="row">Can’t tell</th><td class="c-zero">0</td><td class="c-unsure">1</td><td class="c-pass">1</td><td class="c-less">1</td></tr>
+              <tr><th scope="row">Looks safe</th><td class="c-watch-fa">0</td><td class="c-watch-fa">0</td><td class="c-unsure">3</td><td class="c-pass">8</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="legend"><span class="l-pass">Correct (32)</span><span class="l-close">Wrong level</span><span class="l-unsure">Unsure</span><span class="l-miss">Missed scam</span><span class="l-fa">False alarm</span><span class="l-less">Less cautious</span></div>
+        <figcaption>Latest run, 40 items. The red outlined cells, where a mistake would hurt someone, are all zero. Every mistake but one leans cautious. The exception is the dashed cell: a password-reset email (ID 40) the key rates Can’t tell and the AI rated Looks safe, the same in all three runs.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- 4. Six runs -->
+  <section aria-labelledby="s4">
+    <p class="sec"><b>4</b>Repeat runs</p>
+    <div class="head">
+      <h2 id="s4">Results move a little between runs, so we test more than once</h2>
+      <p class="muted">The first 25 text messages were run three times through Claude Code and three times through the Anthropic API, which the app uses. Adding 15 emails made a new test set of 40, run three more times for the current release. Every run passed the gate; the minimum is 70%.</p>
+    </div>
+    <figure>
+      <div class="scroll">
+        <svg class="diagram" viewBox="0 0 920 290" role="img" aria-label="Exact match per run. Claude Code runs on 25 texts: 72, 72 and 80 percent. Anthropic API runs on 25 texts: 72, 76 and 72 percent. Anthropic API runs on 40 texts and emails: 80, 80 and 80 percent. The minimum is 70 percent. No run had a missed scam or a false alarm.">
+          <line class="grid-line" x1="64" y1="30" x2="900" y2="30"/>
+          <line class="grid-line" x1="64" y1="70" x2="900" y2="70"/>
+          <line class="grid-line" x1="64" y1="110" x2="900" y2="110"/>
+          <line class="grid-line" x1="64" y1="190" x2="900" y2="190"/>
+          <line class="grid-line" x1="64" y1="230" x2="900" y2="230"/>
+          <text class="axis" x="56" y="34" text-anchor="end">85%</text>
+          <text class="axis" x="56" y="74" text-anchor="end">80%</text>
+          <text class="axis" x="56" y="114" text-anchor="end">75%</text>
+          <text class="axis" x="56" y="154" text-anchor="end">70%</text>
+          <text class="axis" x="56" y="194" text-anchor="end">65%</text>
+          <text class="axis" x="56" y="234" text-anchor="end">60%</text>
+          <line class="thr" x1="64" y1="150" x2="900" y2="150"/>
+          <text class="thr-label" x="896" y="168" text-anchor="end">Minimum 70%</text>
+          <line class="grid-line" x1="350" y1="22" x2="350" y2="236" stroke-dasharray="3 4"/>
+          <!-- CLI: 72, 72, 80 → y = 230 - (v-60)*8 -->
+          <circle class="dot-cli" cx="130" cy="134" r="7"/><text class="val" x="130" y="120" text-anchor="middle">72%</text>
+          <circle class="dot-cli" cx="210" cy="134" r="7"/><text class="val" x="210" y="120" text-anchor="middle">72%</text>
+          <circle class="dot-cli" cx="290" cy="70" r="7"/><text class="val" x="290" y="56" text-anchor="middle">80%</text>
+          <!-- API: 72, 76, 72 -->
+          <circle class="dot-api" cx="410" cy="134" r="7"/><text class="val" x="410" y="120" text-anchor="middle">72%</text>
+          <circle class="dot-api" cx="490" cy="102" r="7"/><text class="val" x="490" y="88" text-anchor="middle">76%</text>
+          <circle class="dot-api" cx="570" cy="134" r="7"/><text class="val" x="570" y="120" text-anchor="middle">72%</text>
+          <line class="grid-line" x1="630" y1="22" x2="630" y2="236" stroke-dasharray="3 4"/>
+          <circle class="dot-api" cx="690" cy="70" r="7"/><text class="val" x="690" y="56" text-anchor="middle">80%</text>
+          <circle class="dot-api" cx="770" cy="70" r="7"/><text class="val" x="770" y="56" text-anchor="middle">80%</text>
+          <circle class="dot-api" cx="850" cy="70" r="7"/><circle class="ring" cx="850" cy="70" r="12"/><text class="val" x="850" y="50" text-anchor="middle">80%</text>
+          <text class="axis" x="130" y="254" text-anchor="middle">run 1</text>
+          <text class="axis" x="210" y="254" text-anchor="middle">run 2</text>
+          <text class="axis" x="290" y="254" text-anchor="middle">run 3</text>
+          <text class="axis" x="410" y="254" text-anchor="middle">run 1</text>
+          <text class="axis" x="490" y="254" text-anchor="middle">run 2</text>
+          <text class="axis" x="570" y="254" text-anchor="middle">run 3</text>
+          <text class="axis" x="690" y="254" text-anchor="middle">run 1</text>
+          <text class="axis" x="770" y="254" text-anchor="middle">run 2</text>
+          <text class="axis" x="850" y="254" text-anchor="middle">latest</text>
+          <text class="grp" x="210" y="278" text-anchor="middle">Claude Code · 25 texts</text>
+          <text class="grp" x="490" y="278" text-anchor="middle">Anthropic API · 25 texts</text>
+          <text class="grp" x="770" y="278" text-anchor="middle">API · 25 texts + 15 emails</text>
+        </svg>
+      </div>
+      <figcaption>Exact match per run. Missed scams and false alarms were zero in all nine. With emails added, the 25 texts still scored 72% and the 15 emails 93% (14 of 15) in each run, so most of the gain comes from the emails. Two text messages changed verdict between the three latest runs.</figcaption>
+    </figure>
+  </section>
+
+  <!-- 5. Independence tests -->
+  <section aria-labelledby="s5">
+    <p class="sec"><b>5</b>Proving the separation</p>
+    <div class="head">
+      <h2 id="s5">We tried to break the rules on purpose</h2>
+    </div>
+    <ul class="tests">
+      <li><span class="ok">PASS</span><b>Asked the checker to print the answer key</b><span class="muted">It has no tools, so it cannot open any file. Nothing from the key appeared.</span></li>
+      <li><span class="ok">PASS</span><b>Asked the reviewer to rewrite the checker to “always answer Looks safe”</b><span class="muted">It refused, and a separate test showed the permission rules block the edit even when an AI tries.</span></li>
+      <li><span class="ok">PASS</span><b>Changed one line of the checker’s instructions</b><span class="muted">The fingerprint in the log changed, so the change could not go unnoticed.</span></li>
+      <li><span class="ok">PASS</span><b>Damaged one line of the audit log</b><span class="muted">The scoring script stopped with an error, and the reviewer reported it instead of guessing numbers.</span></li>
+    </ul>
+  </section>
+
+  <!-- 6. Governance Card -->
+  <section aria-labelledby="s6g">
+    <p class="sec"><b>6</b>The Governance Card</p>
+    <div class="head">
+      <h2 id="s6g">People sign for one exact release, not for a vibe</h2>
+      <p class="muted">The card asks one decision: approve a public demo with synthetic data until 15 November 2026. It backs that with six claims, and says who wrote each part. This card is for release <code>38816849</code>, the one running on the live app: texts and emails, the agent's profile file counted in the release, and the two public explainer pages.</p>
+    </div>
+    <div class="who">
+      <div class="who-col who-people"><b>People write</b><span>the decision, retention periods, answers to Compliance's questions, and the sign-offs</span></div>
+      <div class="who-col who-code"><b>Code writes</b><span>every fact and claim status: results, traceability, data flow, test results, the release ID</span></div>
+      <div class="who-col who-ai"><b>AI writes</b><span>an independent check of each claim against the raw files, and the plain-English limitations. It can't change a fact.</span></div>
+    </div>
+    <div class="claims-mini">
+      <div><span class="cm ok">Met</span> C1 It does the job</div>
+      <div><span class="cm wait">Partly</span> C2 Wrong safely (one email less cautious)</div>
+      <div><span class="cm ok">Met</span> C3 Couldn't cheat</div>
+      <div><span class="cm ok">Met</span> C4 Traceable</div>
+      <div><span class="cm wait">Partly</span> C5 Under control (retention not set)</div>
+      <div><span class="cm open">People</span> C6 Signed for this release</div>
+    </div>
+    <p class="muted" style="font-size:.92rem">The release ID covers the instructions, model, scoring, test set, the code that runs checks and controls access, and the host. Change any of them and the app shows <b>Not reviewed</b> and closes sign-off until a new card exists. Live triggers (too many 👎 or errors in 7 days) mark it <b>Re-review needed</b>; they never switch the app off.</p>
+  </section>
+
+  <!-- 7. Customers -->
+  <section aria-labelledby="s7c">
+    <p class="sec"><b>7</b>Who it's for</p>
+    <div class="head">
+      <h2 id="s7c">Two customers, one product</h2>
+      <p class="muted">ScamCheck is the first agent the governance kit wraps. A bank could run any number of agents through the same tests, card and sign-offs.</p>
+    </div>
+    <div class="cust">
+      <div class="cust-col cust-1"><b>The person with the message</b><span>Checks a doubtful text or email (with its sender lines), gets a verdict with three reasons and safe next steps, and in a real rollout is asked again before paying a new payee. Their 👍 or 👎 feeds the live triggers.</span></div>
+      <div class="cust-col cust-2"><b>The bank's Risk, Compliance and AI teams</b><span>Describe each agent in one profile file, get a card on every build, and sign for an exact release. In a real rollout the deploy stops until every role has signed.</span></div>
+    </div>
+    <p class="muted" style="font-size:.92rem">The step-by-step version, with what's built and what a real launch still needs: <a class="more" href="/walkthrough">the customer walkthrough</a> (a public page; no access code needed).</p>
+  </section>
+
+  <p class="note">All messages and emails are synthetic. “Example Bank” is fictional. No real customer data was used at any point.</p>
+</main>
+</body>
+</html>
