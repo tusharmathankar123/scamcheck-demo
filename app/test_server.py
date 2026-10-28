@@ -100,6 +100,14 @@ class ServerTest(unittest.TestCase):
         res, me = self.request("GET", "/api/me")
         self.assertEqual((me["access_required"], me["signed_in"]), (True, False))
 
+    def test_walkthrough_is_public_but_other_pages_are_not(self):
+        res, _ = self.request("GET", "/walkthrough")
+        self.assertEqual(res.status, 200)
+        self.assertTrue(res.getheader("Content-Type").startswith("text/html"))
+        for path in ("/", "/governance", "/walkthrough.html"):
+            res, _ = self.request("GET", path)
+            self.assertEqual(res.status, 303, path)
+
     def test_wrong_code_rejected(self):
         res, body = self.request("POST", "/api/login", {"code": "wrong-code"})
         self.assertEqual(res.status, 401)

@@ -80,10 +80,12 @@ ROLES = list(CHECKLIST)
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
                  ".js": "application/javascript; charset=utf-8", ".svg": "image/svg+xml",
                  ".png": "image/png", ".webmanifest": "application/manifest+json"}
-PAGES = {"/": "index.html", "/results": "results.html", "/governance": "governance.html"}
+PAGES = {"/": "index.html", "/results": "results.html", "/governance": "governance.html",
+         "/walkthrough": "walkthrough.html"}
 # Reachable without signing in: the sign-in page and what it needs to render, plus install/offline files.
+# The customer walkthrough is a static explainer with no data or controls, so anyone with the link can read it.
 PUBLIC_PATHS = {"/login", "/api/login", "/api/me", "/style.css", "/common.js", "/sw.js",
-                "/manifest.webmanifest", "/offline.html"}
+                "/manifest.webmanifest", "/offline.html", "/walkthrough"}
 COOKIE = "sc_session"
 SESSION_DAYS = 7
 LOGIN_MAX_FAILURES, LOGIN_WINDOW_SECONDS = 5, 15 * 60

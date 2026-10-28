@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ScamCheck · Customer walkthrough</title>
+  <meta name="description" content="ScamCheck's two customers, step by step: the person with a doubtful message, and the bank team that approves the AI.">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+  <style>
+    /* Plain Swiss, matching the deck and the explainer: white, black, one signal red, hairlines instead of boxes.
+       Public page: no scripts, no outside fonts (the app's security headers allow neither). */
+    :root { --bg: #fff; --ink: #111; --muted: #5c5c5c; --rule: #d9d9d9; --red: #d42a24; --red-tint: #fdeceb;
+            --sans: "Helvetica Neue", Helvetica, Arial, sans-serif; color-scheme: light; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #111; --ink: #f2f2f2; --muted: #a3a3a3; --rule: #333; --red: #ff5b52; --red-tint: #3a1614; color-scheme: dark; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 var(--sans); }
+    .page { max-width: 1120px; margin: 0 auto; padding: max(28px, env(safe-area-inset-top)) 24px 72px; }
+    h1, h2, h3 { margin: 0; text-wrap: balance; }
+    p { margin: 0; max-width: 64ch; }
+    .dot { color: var(--red); }
+
+    .runhead { display: flex; justify-content: space-between; gap: 16px; font-size: .85rem; padding-bottom: 10px; border-bottom: 1px solid var(--ink); }
+    .runhead b { font-weight: 700; }
+    .runhead span { color: var(--muted); }
+
+    .hero { display: grid; gap: 20px; padding-block: 48px 40px; }
+    h1 { font-size: clamp(2.5rem, 7vw, 5rem); font-weight: 700; line-height: .95; letter-spacing: -.035em; }
+    .hero > p { font-size: 1.2rem; max-width: 58ch; }
+    .pitch { font-size: clamp(1.3rem, 2.6vw, 1.7rem) !important; font-weight: 700; line-height: 1.25; max-width: 40ch !important; padding-top: 18px; border-top: 1px solid var(--ink); }
+    .demo { color: var(--muted); font-size: .95rem; }
+    .demo b { color: var(--ink); }
+    .key { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: .85rem; color: var(--muted); }
+    .key b { margin-right: 6px; }
+
+    .st { font-weight: 700; font-size: .72rem; letter-spacing: .05em; text-transform: uppercase; }
+    .st.built { color: var(--ink); } .st.started { color: var(--muted); } .st.next { color: var(--red); }
+
+    .journeys { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 48px; border-top: 1px solid var(--ink); padding-top: 28px; }
+    .journey { display: grid; gap: 18px; align-content: start; min-width: 0; }
+    .who { display: grid; gap: 8px; }
+    .who .label { display: flex; gap: 10px; font-size: .95rem; color: var(--muted); }
+    .who .label b { color: var(--red); }
+    .who h2 { font-size: clamp(1.45rem, 3vw, 2rem); font-weight: 700; line-height: 1.1; letter-spacing: -.02em; }
+    .who p { font-size: .95rem; color: var(--muted); }
+
+    ol.steps { list-style: none; margin: 0; padding: 0; }
+    ol.steps li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 4px 10px; padding-block: 14px; border-top: 1px solid var(--rule); }
+    ol.steps .n { font-weight: 700; font-variant-numeric: tabular-nums; }
+    ol.steps .what { display: grid; gap: 4px; }
+    ol.steps .what b { font-weight: 700; }
+    ol.steps .what span { font-size: .93rem; color: var(--muted); }
+    code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .88em; }
+
+    .gaps { display: grid; gap: 10px; padding-top: 14px; border-top: 2px solid var(--ink); }
+    .gaps h3 { font-size: 1rem; font-weight: 700; }
+    .gaps ul { margin: 0; padding: 0; list-style: none; display: grid; }
+    .gaps li { font-size: .93rem; padding-block: 8px; border-top: 1px solid var(--rule); }
+    .gaps li:first-child { border-top: 0; padding-top: 0; }
+
+    .loop { display: grid; grid-template-columns: 200px minmax(0, 1fr); column-gap: 40px; margin-top: 56px; padding-top: 28px; border-top: 1px solid var(--ink); }
+    .loop .label { display: flex; gap: 10px; font-size: .95rem; color: var(--muted); }
+    .loop .label b { color: var(--red); }
+    .loop h2 { font-size: clamp(1.45rem, 3vw, 2rem); font-weight: 700; line-height: 1.1; letter-spacing: -.02em; margin-bottom: 20px; }
+    .scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    svg { display: block; width: 100%; height: auto; min-width: 640px; color: var(--ink); font-family: var(--sans); }
+    .bx { fill: var(--bg); stroke: var(--ink); stroke-width: 1; }
+    .bx-red { fill: var(--red-tint); stroke: var(--red); stroke-width: 1.5; }
+    .t { font-size: 14px; font-weight: 700; fill: var(--ink); }
+    .s { font-size: 12px; fill: var(--muted); }
+    .a { stroke: currentColor; stroke-width: 1.2; fill: none; }
+    .al { font-size: 12px; fill: var(--ink); }
+    .caption { font-size: .9rem; color: var(--muted); margin-top: 12px; }
+
+    .note { max-width: none; margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--ink); font-size: .85rem; color: var(--muted); }
+    .note a { color: var(--ink); text-decoration-color: var(--red); text-underline-offset: 3px; }
+
+    @media (max-width: 760px) {
+      .page { padding-inline: 16px; }
+      .loop { grid-template-columns: minmax(0, 1fr); }
+      .loop .label { margin-bottom: 10px; }
+    }
+  </style>
+</head>
+<body>
+<main class="page">
+  <div class="runhead"><b>ScamCheck</b><span>Customer walkthrough · Example Bank is fictional</span></div>
+
+  <header class="hero">
+    <h1>Two customers, one product<span class="dot">.</span></h1>
+    <p>ScamCheck has two customers. One is a person holding a message they don't trust. The other is the team inside the bank that has to decide whether an AI like ScamCheck may go live. The second one is the product: ScamCheck is the first agent it governs.</p>
+    <p class="pitch">A bank has many AI agents waiting to go live. Each one gets a release ID, a Governance Card and named sign-offs, and nothing ships unsigned.</p>
+    <p class="demo"><b>In today's demo:</b> release <code>d70bdf1a</code>, awaiting five sign-offs. We check the <i>Invoice change</i> text, then the <i>Urgent CEO request</i> email, live on a phone.</p>
+    <div class="key" aria-label="Status key">
+      <span><b class="st built">Built</b>works in the demo today</span>
+      <span><b class="st started">Started</b>partly built</span>
+      <span><b class="st next">Next</b>needed for a real customer</span>
+    </div>
+  </header>
+
+  <div class="journeys">
+    <section class="journey" aria-labelledby="j1">
+      <div class="who">
+        <div class="label"><b>1</b>The person with the message</div>
+        <h2 id="j1">“Is this text or email from my bank, or a scam?”</h2>
+        <p>An Example Bank customer, at the moment a text or email asks them to click, pay or share something.</p>
+      </div>
+      <ol class="steps">
+        <li><span class="n">1</span><span class="what"><b>A text or email arrives</b><span>“Our bank details have changed. Please pay this invoice to the new account today.” Emails are where the costly invoice and fake-boss scams happen.</span><span class="st built">Built · sample texts and emails in the demo</span></span></li>
+        <li><span class="n">2</span><span class="what"><b>They ask ScamCheck</b><span>Today they paste it into the app; for an email they add the From, Reply-To and Subject lines, so a name that doesn't match its address shows up. In the bank's own app it would be Share → Check with Example Bank.</span><span class="st started">Started · web app with Email mode, no share button yet</span></span></li>
+        <li><span class="n">3</span><span class="what"><b>They get a verdict in plain words</b><span>Suspicious, three reasons, and the same safe next steps every time: don't click, call the bank on its official number, report it.</span><span class="st built">Built</span></span></li>
+        <li><span class="n">4</span><span class="what"><b>It catches them before they pay</b><span>When they add a new payee or change an invoice's account, the app asks: “Did a message ask you to do this?” This is where it saves the most money.</span><span class="st next">Next · needs the bank's payment journey</span></span></li>
+        <li><span class="n">5</span><span class="what"><b>They say whether it helped</b><span>One tap: thumbs up or thumbs down. That answer goes straight to customer 2.</span><span class="st built">Built</span></span></li>
+      </ol>
+      <div class="gaps">
+        <h3>Before real customers can use it</h3>
+        <ul>
+          <li><b>Real messages hold real data.</b> Account numbers and names have to be removed before the AI sees them, with a data protection impact assessment and an EU processing region.</li>
+          <li><b>“Looks safe” carries liability.</b> A live version should say “No common scam signs found. If money is involved, call us.”</li>
+          <li><b>Emails need more than text.</b> Pasted text can't show sender authentication, where links really lead or what an attachment holds. The next step is uploading the email file, so plain code reads those facts for the checker.</li>
+          <li><b>Scale.</b> About half a cent per check today, plus response time and abuse limits for millions of customers instead of a demo access code.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="journey" aria-labelledby="j2">
+      <div class="who">
+        <div class="label"><b>2</b>The bank's Risk, Compliance and AI teams</div>
+        <h2 id="j2">“Can we let this AI go live, and which version are we approving?”</h2>
+        <p>The people who sign off any AI agent and answer to internal audit and the regulator when it goes wrong.</p>
+      </div>
+      <ol class="steps">
+        <li><span class="n">1</span><span class="what"><b>Describe the agent in one file</b><span>Its verdicts from most to least cautious, the test categories, which misses block a release, and who must sign. ScamCheck's is <code>profile.json</code>, and changing it makes a new release.</span><span class="st built">Built</span></span></li>
+        <li><span class="n">2</span><span class="what"><b>Bring a test set and a hidden answer key</b><span>Kept in separate folders, so the agent can't see the answers. Thresholds are agreed before the first run. ScamCheck's has 25 texts and 15 emails, with results shown by channel.</span><span class="st built">Built</span></span></li>
+        <li><span class="n">3</span><span class="what"><b>Every build makes a card</b><span>Code computes the release ID, runs the tests and writes every fact. A second AI checks each claim against the raw files but can't change any of them.</span><span class="st built">Built · run by one command</span></span></li>
+        <li><span class="n">4</span><span class="what"><b>Nothing ships unsigned</b><span>The deploy pipeline stops if this release ID hasn't been signed by every role. Governance becomes a gate in the pipeline, not a PDF.</span><span class="st next">Next · the app already shows “Not reviewed”</span></span></li>
+        <li><span class="n">5</span><span class="what"><b>Named people sign for that release</b><span>Fraud, Risk, Compliance, Data Protection and Technology each tick their checklist. Change one line of the agent and every sign-off has to be given again. Publishing this page was such a change: the live demo now runs release <code>d70bdf1a</code>, awaiting all five.</span><span class="st built">Built</span></span></li>
+        <li><span class="n">6</span><span class="what"><b>Live use can reopen the decision</b><span>Too many thumbs-down answers or errors in 7 days turns the card to “Re-review needed”. The card, sign-offs and logs are the audit evidence.</span><span class="st built">Built</span></span></li>
+      </ol>
+      <div class="gaps">
+        <h3>Before a bank can use it</h3>
+        <ul>
+          <li><b>Runs inside the bank.</b> A bank won't send its agents and test data to an outside server, so the kit installs in their own build pipeline.</li>
+          <li><b>Real identities.</b> Sign-offs through company single sign-on, not a shared access code.</li>
+          <li><b>Their existing systems.</b> The card feeds the bank's list of approved AI models, and the kit grows beyond agents that sort items into labels.</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <section class="loop" aria-labelledby="lp">
+    <div class="label"><b>3</b>How the two connect</div>
+    <div>
+      <h2 id="lp">The customer's thumbs-down is the bank's warning light<span class="dot">.</span></h2>
+      <div class="scroll">
+        <svg viewBox="0 0 960 200" role="img" aria-label="Customer 1 checks a message and taps thumbs up or down. The feedback goes into the live log. If the thumbs-down rate passes 20 percent of at least 10 answers in 7 days, the card turns to Re-review needed and customer 2's named people look again and sign a new release.">
+          <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+          <rect class="bx" x="20" y="40" width="220" height="90"/>
+          <text class="t" x="130" y="78" text-anchor="middle">Customer checks</text>
+          <text class="s" x="130" y="100" text-anchor="middle">a message, rates the answer</text>
+          <line class="a" x1="240" y1="85" x2="318" y2="85" marker-end="url(#ar)"/>
+          <text class="al" x="279" y="75" text-anchor="middle">feedback</text>
+          <rect class="bx" x="320" y="40" width="220" height="90"/>
+          <text class="t" x="430" y="78" text-anchor="middle">Live trigger</text>
+          <text class="s" x="430" y="100" text-anchor="middle">thumbs-down over 20% in 7 days</text>
+          <text class="s" x="430" y="116" text-anchor="middle">(at least 10 answers)</text>
+          <line class="a" x1="540" y1="85" x2="618" y2="85" marker-end="url(#ar)"/>
+          <text class="al" x="579" y="75" text-anchor="middle">fires</text>
+          <rect class="bx-red" x="620" y="40" width="320" height="90"/>
+          <text class="t" x="780" y="78" text-anchor="middle">Card: “Re-review needed”</text>
+          <text class="s" x="780" y="100" text-anchor="middle">named people look again; any fix is a</text>
+          <text class="s" x="780" y="116" text-anchor="middle">new release that needs new sign-offs</text>
+          <path class="a" d="M780 130 V170 H130 V132" marker-end="url(#ar)"/>
+          <text class="al" x="455" y="162" text-anchor="middle">a better checker reaches the customer only after sign-off</text>
+        </svg>
+      </div>
+      <p class="caption">A trigger asks people to look again. It never switches the app off by itself; that stays a human decision.</p>
+    </div>
+  </section>
+
+  <p class="note">Demo only. All messages are synthetic and Example Bank is fictional. <a href="/">Try the checker</a> (needs the demo access code).</p>
+</main>
+</body>
+</html>
