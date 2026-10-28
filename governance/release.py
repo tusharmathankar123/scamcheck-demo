@@ -22,7 +22,9 @@ ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
 import run_checks  # noqa: E402
 
-CODE_FILES = ["run_checks.py", "app/server.py", "app/access.py", "app/logstore.py", "governance/compute_metrics.py"]
+# The agent profile and the kit that reads it set the labels, scoring rules and sign-off roles, so they count as code.
+CODE_FILES = ["run_checks.py", "app/server.py", "app/access.py", "app/logstore.py", "governance/compute_metrics.py",
+              "governance/kit.py", "governance/profile.json"]
 TEST_SET_FILES = ["governance/answer_key.csv", "checker/messages.csv"]
 
 

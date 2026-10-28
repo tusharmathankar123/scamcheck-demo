@@ -43,7 +43,8 @@ class ReleaseIdTest(unittest.TestCase):
 
     def test_changes_with_instructions_scoring_test_set_and_code(self):
         for path in ("checker/.claude/agents/scamcheck.md", "governance/thresholds.json",
-                     "governance/answer_key.csv", "app/server.py", "governance/compute_metrics.py"):
+                     "governance/answer_key.csv", "app/server.py", "governance/compute_metrics.py",
+                     "governance/kit.py", "governance/profile.json"):
             with self.subTest(path=path):
                 self.assertNotEqual(self.change(path, "\n"), self.base)
 
